@@ -167,7 +167,45 @@ let db={memos:[],seq:1};
 try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&Array.isArray(o.memos))db=o}catch(e){}
 // 読み取った結果（p・iv）はメモに一時的に付けているだけ。保存には入れない（入れると循環して保存できない）
 const ser=()=>JSON.stringify(db,(k,v)=>k==='p'||k==='iv'?undefined:v);
-const save=()=>{try{localStorage.setItem(KEY,ser())}catch(e){toast('保存できなかった',false)}};
+const save=()=>{try{localStorage.setItem(KEY,ser())}catch(e){toast('保存できなかった',false)}schedSync()};
+/* ---------- 同期：非公開の GitHub に送る（Claude が読めるように） ---------- */
+const serUp=()=>JSON.stringify({memos:db.memos,updated:new Date().toISOString()},(k,v)=>k==='p'||k==='iv'?undefined:v,1);
+const b64=str=>btoa(unescape(encodeURIComponent(str)));
+let syncT=null,syncing=false;
+function schedSync(ms=8000){if(!db.sync||!db.sync.token)return;clearTimeout(syncT);syncT=setTimeout(syncNow,ms)}
+async function syncNow(){
+  const c=db.sync;if(!c||!c.token||syncing)return;syncing=true;
+  const url=`https://api.github.com/repos/${c.repo}/contents/memos.json`,H={Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json'};
+  const getSha=async()=>{const r=await fetch(url+'?t='+Date.now(),{headers:H});return r.ok?(await r.json()).sha:null};
+  try{
+    if(!c.sha)c.sha=await getSha();
+    const put=sha=>fetch(url,{method:'PUT',headers:H,body:JSON.stringify({message:'memo '+new Date().toLocaleString('ja-JP'),content:b64(serUp()),...(sha?{sha}:{})})});
+    let r=await put(c.sha);
+    if(r.status===409||r.status===422){c.sha=await getSha();r=await put(c.sha)}
+    if(r.ok){c.sha=(await r.json()).content.sha;c.last=Date.now();c.err=null}else c.err=r.status===401?'合鍵が違うか期限切れ':r.status===404?'保管場所が見つからない（合鍵の対象を確認）':'送れなかった（'+r.status+'）';
+  }catch(e){c.err='電波がない（あとで送る）'}
+  syncing=false;try{localStorage.setItem(KEY,ser())}catch(e){}
+  if($('sheet').classList.contains('show')&&$('syncst'))$('syncst').textContent=syncStatus();
+}
+const syncStatus=()=>{const c=db.sync;if(!c||!c.token)return 'まだつないでいない';if(c.err)return '× '+c.err;return c.last?`○ ${hm(c.last)} に送った`:'つないだ（まだ送っていない）'};
+function openSync(){
+  const c=db.sync||{repo:'hdt-s/kiroku-data'},s=$('sheet');
+  s.innerHTML=`<div class="sh"><h3>Claude にも見せる</h3><button data-close>閉じる</button></div>
+    <p class="note">メモを英太の GitHub の非公開の保管場所（${esc(c.repo)}）に自動で送る。Claude はそこを読んで、言われなくても中身を確かめられる。合鍵はこのスマホの中だけに置き、保管場所には送らない。</p>
+    <div class="field"><label>合鍵（GitHub のトークン）</label><input id="tok" type="password" value="${esc(c.token||'')}" placeholder="github_pat_…" autocomplete="off"></div>
+    <div class="field"><label>保管場所</label><input id="repo" value="${esc(c.repo)}" autocomplete="off"></div>
+    <p class="note" id="syncst">${esc(syncStatus())}</p>
+    <div class="acts"><button class="btn ghost" data-unsync>つなぐのをやめる</button><button class="btn" data-dosync>保存して送る</button></div>`;
+  s.classList.add('show');
+  s.onclick=e=>{
+    if(e.target.closest('[data-close]')){s.classList.remove('show');return}
+    if(e.target.closest('[data-dosync]')){const tok=$('tok').value.trim(),repo=$('repo').value.trim();if(!tok||!repo)return;
+      db.sync={...(db.sync||{}),token:tok,repo};if(db.sync.repo!==c.repo)db.sync.sha=null;try{localStorage.setItem(KEY,ser())}catch(_){}
+      $('syncst').textContent='送っている…';syncNow();return}
+    const u=e.target.closest('[data-unsync]');if(u){if(!u.dataset.armed){u.dataset.armed=1;u.textContent='本当にやめる？';u.classList.add('red');return}
+      delete db.sync;try{localStorage.setItem(KEY,ser())}catch(_){}s.classList.remove('show');render();toast('つなぐのをやめた',false)}
+  };
+}
 const nid=()=>db.seq++;
 
 /* ---------- 読み取り（AIなし・決まった言い方） ---------- */
@@ -336,7 +374,7 @@ function renderDay(){
     :r.k==='pt'?`<div class="it pt" data-mid="${r.p.src.id}" style="--c:${colorOf(r.p.name)}"><span class="tm num">${hm(r.p.t)}</span><span class="nm"><i></i>${esc(r.p.name)}</span><span class="du"></span></div>`
     :`<div class="it gap"><span class="tm num">${hm(r.g[0])}–${hm(r.g[1])}</span><span class="nm">記録なし</span><span class="du num">${dur(r.g[1]-r.g[0])}</span></div>`).join('')||'<div class="empty">まだ記録がない</div>');
   const old=localStorage.getItem('kiroku-v1');
-  h+=`<div class="foot">${old&&!db.imported?'<button data-import>ボタン版の記録を取り込む</button>':''}<button data-export>メモを書き出す（バックアップ）</button><a href="../">ボタン版を開く</a></div>`;
+  h+=`<div class="foot">${old&&!db.imported?'<button data-import>ボタン版の記録を取り込む</button>':''}<button data-sync>Claude にも見せる：${esc(syncStatus())}</button><button data-export>メモを書き出す（バックアップ）</button><a href="../">ボタン版を開く</a></div>`;
   $('v-day').innerHTML=h;
 }
 
@@ -376,7 +414,7 @@ function importOld(){
   }catch(e){toast('取り込めなかった',false)}
 }
 async function exportData(){
-  const json=ser(),f=new File([json],`kiroku-memo-${tv(now()).replace(':','')}.json`,{type:'application/json'});
+  const json=serUp(),f=new File([json],`kiroku-memo-${tv(now()).replace(':','')}.json`,{type:'application/json'});
   try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(json);toast('コピーした',false)}catch(e){toast('書き出せなかった',false)}
 }
@@ -404,6 +442,7 @@ document.addEventListener('click',e=>{
   const mm=e.target.closest('[data-mid]');if(mm){const m=db.memos.find(x=>x.id===+mm.dataset.mid);if(m)openEdit(m);return}
   if(e.target.closest('[data-import]')){importOld();return}
   if(e.target.closest('[data-export]')){exportData();return}
+  if(e.target.closest('[data-sync]')){openSync();return}
   if($('sheet').classList.contains('show'))$('sheet').classList.remove('show');
 });
 // キーボードが出ても書くところが隠れないように
@@ -416,7 +455,7 @@ function tick(){
   document.querySelectorAll('[data-since]').forEach(el=>el.textContent=hms(t-(+el.dataset.since)));
 }
 setInterval(tick,1000);setInterval(()=>{if(view==='day'&&!$('sheet').classList.contains('show'))renderDay()},30000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(syncT){clearTimeout(syncT);syncNow()}}else{render();schedSync(1500)}});
 tick();renderQC();render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('../sw.js');
 // 新しい版が届いたら自動で切り替える（書きかけの入力があるときは待つ）
