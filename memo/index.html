@@ -419,6 +419,8 @@ setInterval(tick,1000);setInterval(()=>{if(view==='day'&&!$('sheet').classList.c
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 tick();renderQC();render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('../sw.js');
+// 新しい版が届いたら自動で切り替える（書きかけの入力があるときは待つ）
+if('serviceWorker' in navigator){let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded)return;reloaded=true;const i=document.querySelector('#in,#rt,#memo,#ex');if(i&&i.value)return;location.reload()})}
 </script>
 </body>
 </html>

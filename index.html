@@ -1213,6 +1213,8 @@ setInterval(persist,3000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)persist();else{tick();renderAll()}});
 addEventListener('pagehide',persist);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+// 新しい版が届いたら自動で切り替える（書きかけの入力があるときは待つ）
+if('serviceWorker' in navigator){let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded)return;reloaded=true;const i=document.querySelector('#in,#rt,#memo,#ex');if(i&&i.value)return;location.reload()})}
 </script>
 </body>
 </html>
