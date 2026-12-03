@@ -203,6 +203,10 @@ input[type=time]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.5}
 .bl .mv{width:40px;height:34px;margin-left:6px;border-radius:9px;background:var(--fill);font-size:15px;flex:none}
 .bl .mv:first-of-type{margin-left:12px}
 .bl .mv:disabled{opacity:.25}
+.blk.picked,.ptm.picked i{box-shadow:0 0 0 2px var(--ink),0 0 0 4px var(--bg)}
+.blk.picked::before{content:"✓";position:absolute;right:6px;top:3px;font-size:12px;font-weight:600}
+.ptm.picked{color:var(--ink)}
+.pill.on{background:var(--ink);color:var(--inv)}
 .smemo{width:100%;font-size:12px;color:var(--muted);margin-top:4px}
 .tot2{padding:14px 0 16px;border-bottom:1px solid var(--line)}
 .t2h{display:flex;justify-content:space-between;align-items:baseline}
@@ -625,6 +629,7 @@ function openRecEdit(x){
       `<div class="field"><label>終わり</label><div class="trow"><input type="time" id="te" value="${tv(x.e)}"><button data-tadj="te:-5">−5分</button><button data-tadj="te:-1">−1分</button><button data-tadj="te:1">+1分</button><button data-tadj="te:5">+5分</button></div></div>`}
     ${b.d?`<div class="field"><label>中身</label><div class="chips">${b.d.map(v=>`<button class="chip ${d===v?'sel':''}" data-td="${esc(v)}">${esc(v)}</button>`).join('')}</div></div>`:''}
     <div class="field"><label>メモ</label><input id="tmemo" value="${esc(x.memo||'')}" placeholder="なくてもいい"></div>
+    ${x.ks?`<button class="addplan" data-tsplit style="margin-top:16px">ばらす（同じ時間の別々の記録にする）</button>`:''}
     <div class="acts"><button class="btn ghost" data-tdel>この記録を消す</button><button class="btn" data-tok>保存</button></div>`};
   openSheet('');draw();
   const close=()=>{sel=null;closeSheet();renderDay()};
@@ -633,6 +638,7 @@ function openRecEdit(x){
     const a=e.target.closest('[data-tadj]');if(a){const [id,n]=a.dataset.tadj.split(':');const el=$(id);const [h,m]=el.value.split(':').map(Number);const v=((h*60+m+(+n))%1440+1440)%1440;el.value=`${p2(Math.floor(v/60))}:${p2(v%60)}`;return}
     const td=e.target.closest('[data-td]');if(td){d=d===td.dataset.td?undefined:td.dataset.td;e.target.closest('.chips').querySelectorAll('.chip').forEach(c=>c.classList.toggle('sel',c.dataset.td===d));return}
     if(e.target.closest('[data-tendnow]')){save();x.e=now();close();renderAll();toast(`${b.n}　終わり`);return}
+    const sp=e.target.closest('[data-tsplit]');if(sp){armBtn(sp,'本当にばらす？',()=>{save();const i=log.indexOf(x);log.splice(i,1,...x.ks.map(k=>B[k]&&B[k].pt?{id:nid(),k,s:x.s,pt:1}:{id:nid(),k,s:x.s,e:x.e}));close();renderAll();toast(`${x.ks.length}つにばらした`)});return}
     const del=e.target.closest('[data-tdel]');if(del){armBtn(del,'本当に消す？',()=>{save();log.splice(log.indexOf(x),1);close();renderAll();toast(`${b.n}を消した`)});return}
     if(e.target.closest('[data-tok]')){
       const t=now(),ns=fromTv($('ts').value,x.s),ne=$('te')?fromTv($('te').value,x.e):x.e;
@@ -645,7 +651,7 @@ function openRecEdit(x){
   };
 }
 /* ===== あとから記録（書く・選ぶ） ===== */
-const nameOf=x=>x.ks?x.ks.map(k=>(B[k]||{n:'？'}).n).join('・'):(B[x.k]||{n:'？'}).n;
+const nameOf=x=>x.ks?x.ks.map(k=>(B[k]||{n:'？'}).n).join('／'):(B[x.k]||{n:'？'}).n;
 const runningOf=k=>running().find(x=>k==='meal'?MEALK.includes(x.k):x.k===k);
 const ALIAS={'ご飯':'meal','めし':'meal','風呂':'bath','シャワー':'bath','布団畳':'bed','ふとんたたみ':'bed','ユーチューブ':'yt','ようつべ':'yt','エックス':'x','ツイッター':'x','はみがき':'teeth','歯みがき':'teeth','歯磨':'teeth','走':'run','さんぽ':'walk','本':'book','皿洗':'dish','片付け':'tidy','かたづけ':'tidy','話':'chat','起き':'wake','寝た':'sleep','寝る':'sleep','トイレ':'toilet','といれ':'toilet'};
 function clockSec(h,m){let v=(+h)*3600+(+(m||0))*60;if(+h<DAY_START_H)v+=86400;return v}
@@ -932,7 +938,7 @@ vHome.addEventListener('pointerup',edEnd);vHome.addEventListener('pointercancel'
 /* ===== きょう（実際の記録） ===== */
 const H=124,PPS=H/3600,GUT=74;
 let DS=0,DE=86400;  // 表の始まり（起きた時刻の時）と終わり
-let showPlan=false,planDay=0;
+let showPlan=false,planDay=0,pickMode=false,picked=new Set();
 const items=col=>col==='plan'?plans[planDay]:log;
 const findItem=(col,id)=>items(col).find(x=>x.id===id);
 const gut=()=>showPlan?GUT:0;
@@ -954,7 +960,7 @@ function planBand(p){
 function blk(x,lane,lanes){
   const b=B[x.k]||{n:'？',c:'misc'},t=now(),e=x.e??t,hgt=Math.max((e-x.s)*PPS,18);
   const on=sel&&sel.col==='act'&&sel.id===x.id;
-  return `<div class="blk act ${x.e==null?'live':''} ${on?'sel':''}" data-kind="act" data-id="${x.id}" style="top:${Y(x.s)}px;height:${hgt}px;left:calc((100% - ${gut()}px) * ${lane/lanes});width:calc((100% - ${gut()}px) / ${lanes} - 3px);--c:${CAT[b.c]}">
+  return `<div class="blk act ${x.e==null?'live':''} ${on?'sel':''} ${picked.has(x.id)?'picked':''}" data-kind="act" data-id="${x.id}" style="top:${Y(x.s)}px;height:${hgt}px;left:calc(14px + (100% - ${gut()+14}px) * ${lane/lanes});width:calc((100% - ${gut()+14}px) / ${lanes} - 3px);--c:${CAT[b.c]}">
     <span class="bn">${esc(nameOf(x))}${x.d?`<span class="bd">${x.d}</span>`:''}</span>${hgt>32?`<span class="bt">${hm(x.s)}–${x.e==null?'いま':hm(e)}</span>`:''}${x.memo&&hgt>46?`<span class="bt">${esc(x.memo)}</span>`:''}
     ${on?`<i class="hdl top" data-h="s"></i>${x.e!=null?'<i class="hdl bot" data-h="e"></i>':''}`:''}</div>`;
 }
@@ -964,8 +970,8 @@ function actHtml(){
   for(const x of log.filter(x=>!x.pt&&x.k&&!(x.k==='sleep'&&x.e!=null)).sort((a,b)=>a.s-b.s)){const e=x.e??t;if(cl.length&&x.s>=cEnd){flush();cEnd=-1}cl.push(x);cEnd=Math.max(cEnd,e)}
   if(cl.length)flush();
   let last=-1e9;
-  for(const x of log.filter(x=>x.pt&&x.k!=='wake'&&x.s>=DS).sort((a,b)=>a.s-b.s)){const lab=x.s-last>=900;if(lab)last=x.s;const on=sel&&sel.col==='act'&&sel.id===x.id;
-    out+=`<div class="ptm ${on?'sel':''}" data-kind="act" data-id="${x.id}" style="top:${Y(x.s)}px;--c:${CAT[B[x.k].c]}"><i></i>${lab||on?`<span>${B[x.k].n}</span>`:''}</div>`}
+  for(const x of log.filter(x=>x.pt&&x.k!=='wake'&&x.s>=DS).sort((a,b)=>a.s-b.s)){const inside=log.some(y=>!y.pt&&y.k&&y.k!=='sleep'&&y.s<=x.s&&(y.e??t)>=x.s);const lab=!inside&&x.s-last>=900;if(lab)last=x.s;const on=sel&&sel.col==='act'&&sel.id===x.id;
+    out+=`<div class="ptm ${on?'sel':''} ${picked.has(x.id)?'picked':''}" data-kind="act" data-id="${x.id}" style="top:${Y(x.s)}px;--c:${CAT[B[x.k].c]}"><i></i>${lab||on?`<span>${B[x.k].n}</span>`:''}</div>`}
   return out;
 }
 function lastSleep(){return log.filter(x=>x.k==='sleep'&&x.e!=null).sort((a,b)=>b.e-a.e)[0]}
@@ -974,8 +980,8 @@ function renderDay(){
   const wake=sl?sl.e:(log.find(x=>x.k==='wake')||{s:T(6,0)}).s;
   DS=Math.floor(wake/3600)*3600;
   DE=Math.min(28*3600,Math.max(Math.ceil((t+3600)/3600)*3600,...(showPlan?plans[0].filter(p=>p.k&&p.k!=='sleep').map(p=>Math.ceil(p.e/3600)*3600):[0])));
-  let h=`<div class="dtop"><span class="dtitle">きょうの記録</span></div>${totalsBox()}
-    <div class="dbar"><span>記録を押す → 時刻を直す<br>空いている所を押す → あとから記録</span><button class="tog ${showPlan?'on':''}" data-showplan><i></i>予定を重ねる</button></div>`;
+  let h=`<div class="dtop"><span class="dtitle">きょうの記録</span><button class="pill ${pickMode?'on':''}" data-pick>${pickMode?'選ぶのをやめる':'選んでまとめる'}</button></div>${totalsBox()}
+    <div class="dbar"><span>${pickMode?'まとめたい記録を押して選ぶ<br>（2つ以上）':'記録を押す → 時刻を直す<br>空いている所を押す → あとから記録'}</span><button class="tog ${showPlan?'on':''}" data-showplan><i></i>予定を重ねる</button></div>`;
   if(sl){const lat=sl.lat||0;h+=`<button class="sleepr" data-sleep="${sl.id}"><span class="lab">昨夜</span><span class="num">就寝 ${hm(sl.s)}${lat?`　寝つき ${hm(sl.s+lat)}`:''}　起床 ${hm(sl.e)}</span><span class="num r">睡眠 <b>${durTxt(sl.e-sl.s-lat)}</b></span>${sl.memo?`<span class="smemo">${esc(sl.memo)}</span>`:''}</button>`}
   h+=`<div class="day" id="day" style="height:${(DE-DS)*PPS}px">`;
   for(let x=DS;x<DE;x+=3600)h+=`<div class="hr" style="top:${Y(x)}px"><span>${(x/3600)%24}:00</span></div><div class="hr half" style="top:${Y(x+1800)}px"></div>`;
@@ -1056,13 +1062,35 @@ vDay.addEventListener('pointermove',e=>{
 const ddEnd=e=>{
   if(!dd)return;const d=dd;dd=null;$('tip').style.display='none';
   if(e.type==='pointercancel'||d.moved){if(d.h&&d.moved)buzz();return}
-  if(d.id!=null){sel={col:d.col,id:d.id};buzz();renderDay();openRecEdit(findItem('act',d.id));return}
+  if(d.id!=null){
+    if(pickMode){const x=findItem('act',d.id);if(x.e==null&&!x.pt){toast('記録中のものはまとめられない',false);return}
+      picked.has(d.id)?picked.delete(d.id):picked.add(d.id);buzz(5);renderDay();renderPickBar();return}
+    sel={col:d.col,id:d.id};buzz();renderDay();openRecEdit(findItem('act',d.id));return}
+  if(pickMode)return;
   if(sel){sel=null;renderDay();renderAbar();return}
   const r=vDay.querySelector('.tlc').getBoundingClientRect();
   newAt(DS+Math.floor((e.clientY-r.top)/PPS/900)*900);
 };
 vDay.addEventListener('pointerup',ddEnd);vDay.addEventListener('pointercancel',ddEnd);
 
+function renderPickBar(){
+  const a=$('abar');if(!pickMode||view!=='day'){a.classList.remove('show');return}
+  const xs=log.filter(x=>picked.has(x.id)).sort((p,q)=>p.s-q.s),n=xs.length;
+  const s0=n?Math.min(...xs.map(x=>x.s)):0,e0=n?Math.max(...xs.map(x=>x.e??x.s)):0;
+  a.innerHTML=`<div class="al"><b>${n}つ選んでいる</b><div class="num">${n?`${hm(s0)}–${hm(e0)}`:'記録を押して選ぶ'}</div></div>
+    <div class="ab"><button data-pk2="cancel">やめる</button><button data-pk2="merge" class="pri" style="${n<2?'opacity:.35':''}">まとめる</button></div>`;
+  a.classList.add('show');
+  a.onclick=e=>{const v=e.target.closest('[data-pk2]')?.dataset.pk2;if(!v)return;
+    if(v==='cancel'){pickMode=false;picked.clear();renderDay();renderPickBar();return}
+    if(n<2)return;
+    save();const ks=[];for(const x of xs)for(const k of (x.ks||[x.k]))if(!ks.includes(k))ks.push(k);
+    let e1=e0;if(e1-s0<60)e1=s0+60;
+    const memo=xs.map(x=>x.memo).filter(Boolean).join('／');
+    const g={id:nid(),k:ks[0],ks,s:s0,e:e1};if(memo)g.memo=memo;
+    log=log.filter(x=>!picked.has(x.id));log.push(g);
+    pickMode=false;picked.clear();renderAll();renderPickBar();toast(`${ks.length}つを1つにまとめた`);
+  };
+}
 /* ===== 予定（別画面・おまけ） ===== */
 function matchPlans(day){
   const t=now(),pl=plans[day].filter(p=>p.k).sort((a,b)=>a.s-b.s);
@@ -1122,7 +1150,7 @@ function firePlan(p){
 /* ===== 画面切り替え ===== */
 function renderAll(){persist();$('phone').classList.toggle('out',mode==='out');renderHome();if(view==='day')renderDay();if(view==='plan')renderPlan();renderAbar()}
 function show(name){
-  view=name;sel=null;closeSheet();
+  view=name;sel=null;pickMode=false;picked.clear();closeSheet();$('abar').classList.remove('show');
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('cur',b.dataset.tab===(name==='edit'?'home':name)));
   $('v-home').hidden=!(name==='home'||name==='edit');$('v-day').hidden=name!=='day';$('v-plan').hidden=name!=='plan';
   renderAll();
@@ -1148,6 +1176,7 @@ document.addEventListener('click',e=>{
     if(sheetOpen)closeSheet();return;
   }
   if(view==='day'){if(e.target.closest('[data-showplan]')){showPlan=!showPlan;renderDay()}
+    if(e.target.closest('[data-pick]')){pickMode=!pickMode;picked.clear();renderDay();renderPickBar();return}
     const sl=e.target.closest('[data-sleep]');if(sl)openSleepEdit(log.find(x=>x.id===+sl.dataset.sleep));return}
   if(view==='plan'){
     if(e.target.closest('[data-back]')){show('day');return}
