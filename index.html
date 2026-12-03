@@ -667,12 +667,12 @@ function parseText(txt,t){
   hits.sort((a,b)=>a.i-b.i);r.ks=hits.map(h=>h.k);if(r.ks.length)r.k=r.ks[0];
   // いつ
   let m;
-  if(m=s.match(/(\d{1,2})[:時](\d{1,2})?分?\s*(?:から|〜|~|-|ー|－)\s*(\d{1,2})[:時](\d{1,2})?/)){r.s=clockSec(m[1],m[2]);r.e=clockSec(m[3],m[4]);r.live=false;return r}
+  if(m=s.match(/(\d{1,2})[:時.](\d{1,2})?分?\s*(?:から|〜|~|-|ー|－)\s*(\d{1,2})[:時.](\d{1,2})?/)){r.s=clockSec(m[1],m[2]);r.e=clockSec(m[3],m[4]);r.live=false;return r}
   if(m=s.match(/(\d+)\s*(?:分|ふん|ぷん)前から/))r.s=t-m[1]*60;
   else if(m=s.match(/(\d+(?:\.\d+)?)\s*時間前から/))r.s=t-Math.round(m[1]*3600);
-  else if(m=s.match(/(\d{1,2})[:時](\d{1,2})?分?から/))r.s=clockSec(m[1],m[2]);
+  else if(m=s.match(/(\d{1,2})[:時.](\d{1,2})?分?から/))r.s=clockSec(m[1],m[2]);
   if(m=s.match(/(\d+)\s*(?:分|ふん|ぷん)前(?:まで|に(?:終|おわ)|おわ|終)/)){r.e=t-m[1]*60;r.live=false}
-  else if(m=s.match(/(\d{1,2})[:時](\d{1,2})?分?(?:まで|に(?:終|おわ))/)){r.e=clockSec(m[1],m[2]);r.live=false}
+  else if(m=s.match(/(\d{1,2})[:時.](\d{1,2})?分?(?:まで|に(?:終|おわ))/)){r.e=clockSec(m[1],m[2]);r.live=false}
   if(r.s==null&&(m=s.match(/(\d+(?:\.\d+)?)\s*(分|ふん|ぷん|時間)(?:間)?(?:くらい|ぐらい|ほど)?\s*(?:見|読|や|し|食|話|歩|走|使|だけ|寝)/))){const e=r.e??t;r.s=e-Math.round(m[1]*(m[2]==='時間'?3600:60));r.e=e;r.live=false}
   if(r.s==null&&r.e==null&&(m=s.match(/(\d+)\s*(?:分|ふん|ぷん)前/))){r.e=t-m[1]*60;r.live=false}
   const done=/(おわ|終わ|終了|おしまい|すんだ|済|やった|した|できた|てきた|てた|行った|いった|見た|みた|読んだ|食べた|たべた|話した)/.test(s);

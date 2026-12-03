@@ -182,13 +182,13 @@ function parseMemo(m){
   if(NOTE_RE.test(s))return {kind:'note'};
   let g;
   const cut=re=>{const mm=s.match(re);if(mm)s=(s.slice(0,mm.index)+' '+s.slice(mm.index+mm[0].length)).trim();return mm};
-  if(g=cut(/(\d{1,2})[:時](\d{1,2})?分?\s*(?:から|〜|~|-|ー|－)\s*(\d{1,2})[:時](\d{1,2})?分?(?:まで)?/)){r.s=clockMs(g[1],g[2],m.t);r.e=clockMs(g[3],g[4],m.t);r.range=true}
+  if(g=cut(/(\d{1,2})[:時.](\d{1,2})?分?\s*(?:から|〜|~|-|ー|－)\s*(\d{1,2})[:時.](\d{1,2})?分?(?:まで)?/)){r.s=clockMs(g[1],g[2],m.t);r.e=clockMs(g[3],g[4],m.t);r.range=true}
   else{
     if(g=cut(/(\d+)\s*(?:分|ふん|ぷん)前から/))r.s=m.t-g[1]*MIN;
     else if(g=cut(/(\d+(?:\.\d+)?)\s*時間前から/))r.s=m.t-Math.round(g[1]*H);
-    else if(g=cut(/(\d{1,2})[:時](\d{1,2})?分?から/))r.s=clockMs(g[1],g[2],m.t);
+    else if(g=cut(/(\d{1,2})[:時.](\d{1,2})?分?から/))r.s=clockMs(g[1],g[2],m.t);
     if(g=cut(/(\d+)\s*(?:分|ふん|ぷん)前(?:まで|に)?/))r.e=m.t-g[1]*MIN;
-    else if(g=cut(/(\d{1,2})[:時](\d{1,2})?分?(?:まで|に)/))r.e=clockMs(g[1],g[2],m.t);
+    else if(g=cut(/(\d{1,2})[:時.](\d{1,2})?分?(?:まで|に)/))r.e=clockMs(g[1],g[2],m.t);
     if(g=cut(/(\d+(?:\.\d+)?)\s*(分|ふん|ぷん|時間)(?:間|くらい|ぐらい|ほど)?/))r.dur=Math.round(g[1]*(g[2]==='時間'?H:MIN));
   }
   let start=false,end=false,mm;
@@ -252,6 +252,7 @@ function describe(m,t){
   if(p.kind==='sleep')return `<div class="mi" style="--c:${colorOf('睡眠')}"><i></i>就寝${v&&v.e?`　→ ${hm(v.e)} 起床`:'（起床まで）'}</div>`;
   if(!v)return '';
   const c=colorOf(v.name);
+  if(/\d{1,2}[:時.]\d{2}/.test(v.name))return `<div class="mi warn" style="--c:${c}"><i></i>時刻の書き方が読めなかったかも。押して直せる</div>`;
   if(v.t!=null)return `<div class="mi" style="--c:${c}"><i></i>${esc(v.name)}　${hm(v.t)}（時刻）</div>`;
   if(v.e==null)return `<div class="mi" style="--c:${c}"><i></i>${esc(v.name)}　${hm(v.s)}から 記録中・${hms(t-v.s)}</div>`;
   if(v.src!==m)return `<div class="mi" style="--c:${c}"><i></i>${esc(v.name)}　${hm(v.s)}–${hm(v.e)}・${dur(v.e-v.s)}</div>`;
