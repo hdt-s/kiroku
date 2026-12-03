@@ -16,8 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f6f5f2;--fill:#ebe9e4;--fill2:#e2dfd9;--line:#dcd9d2;--ink:#1b1b1a;--muted:#8a877f;--inv:#f6f5f2;--frame:#d6d3cc;--tabon:#fffefb;--red:#d4483e}
-@media (prefers-color-scheme:dark){:root{--bg:#121211;--fill:#1d1d1b;--fill2:#262624;--line:#2c2c29;--ink:#ecebe7;--muted:#7d7b75;--inv:#121211;--frame:#000;--tabon:#34342f;--red:#ff6f63}}
+:root{--bg:#121211;--fill:#1d1d1b;--fill2:#262624;--line:#2c2c29;--ink:#ecebe7;--muted:#7d7b75;--inv:#121211;--frame:#000;--tabon:#34342f;--red:#ff6f63;color-scheme:dark}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{background:var(--frame);color:var(--ink);font-family:Inter,"Zen Kaku Gothic New",-apple-system,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;display:flex;justify-content:center}
@@ -31,7 +30,8 @@ header{padding:calc(14px + env(safe-area-inset-top)) 20px 6px;display:flex;align
 .mode::before{content:"";width:6px;height:6px;border-radius:50%;background:#c8a951}
 .phone.out .mode{display:inline-flex}
 .clock{color:var(--muted);margin-left:12px}
-.hedit{margin-left:auto;font-size:12px;color:var(--muted);background:var(--fill);border-radius:99px;padding:6px 12px}
+.hbtns{margin-left:auto;display:flex;gap:6px}
+.hedit{font-size:12px;color:var(--muted);background:var(--fill);border-radius:99px;padding:6px 12px}
 main{position:relative;flex:1;overflow-y:auto;padding:0 20px 130px;scrollbar-width:none}
 main::-webkit-scrollbar{display:none}
 main[hidden]{display:none}
@@ -189,6 +189,11 @@ input::placeholder{color:var(--muted)}
 .dtitle{font-size:20px;font-weight:500}
 .dtitle.big{font-size:26px;margin:2px 0 4px}
 .back{font-size:14px;color:var(--muted);padding:6px 0}
+.trow{display:flex;align-items:center;gap:6px}
+.trow input[type=time]{flex:1;min-width:0;font-size:22px;font-weight:300;padding:10px 12px;font-feature-settings:"tnum"}
+.trow button{background:var(--fill);border-radius:10px;padding:11px 10px;font-size:12.5px;flex:none}
+.tin{display:inline-block;width:auto;flex:none;padding:5px 8px;font-size:14px;border-radius:8px;margin-left:6px;vertical-align:middle;color:var(--ink)}
+input[type=time]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.5}
 .smemo{width:100%;font-size:12px;color:var(--muted);margin-top:4px}
 .tot2{padding:14px 0 16px;border-bottom:1px solid var(--line)}
 .t2h{display:flex;justify-content:space-between;align-items:baseline}
@@ -325,7 +330,7 @@ input::placeholder{color:var(--muted)}
 <div class="phone" id="phone">
   <header>
     <span class="date" id="date"></span><span class="mode">外出中</span>
-    <button class="hedit" data-edit>編集</button><span class="clock num" id="clock"></span>
+    <span class="hbtns"><button class="hedit" data-retro>＋ あとから</button><button class="hedit" data-edit>編集</button></span><span class="clock num" id="clock"></span>
   </header>
 
   <main id="v-home"></main>
@@ -589,6 +594,104 @@ function openMemo(x){
     if(e.target.closest('[data-msave]')){const v=$('memo').value.trim();if(v)x.memo=v;else delete x.memo;closeSheet();renderAll();toast(v?'メモを残した':'メモを消した',false)}
   };
 }
+/* ===== 記録を直す（時刻を数字で入れる） ===== */
+const tv=sec=>{const v=tod(sec);return `${p2(Math.floor(v/3600))}:${p2(Math.floor(v%3600/60))}`};
+const fromTv=(v,orig)=>{if(!v)return orig;if(orig!=null&&v===tv(orig))return orig;const [h,m]=v.split(':');return clockSec(h,m)};
+function openRecEdit(x){
+  const b=B[x.k];let d=x.d;
+  const draw=()=>{$('sheet').innerHTML=`<div class="sh"><h3>${b.n}</h3><button data-close>閉じる</button></div>
+    <div class="field"><label>${x.pt?'時刻':'始め'}</label><div class="trow"><input type="time" id="ts" value="${tv(x.s)}"><button data-tadj="ts:-5">−5分</button><button data-tadj="ts:-1">−1分</button><button data-tadj="ts:1">+1分</button></div></div>
+    ${x.pt?'':x.e==null?`<div class="field"><label>終わり</label><div class="trow"><span class="note" style="margin:0;flex:1">記録中</span><button data-tendnow>いまで終わる</button></div></div>`:
+      `<div class="field"><label>終わり</label><div class="trow"><input type="time" id="te" value="${tv(x.e)}"><button data-tadj="te:-1">−1分</button><button data-tadj="te:1">+1分</button><button data-tadj="te:5">+5分</button></div></div>`}
+    ${b.d?`<div class="field"><label>中身</label><div class="chips">${b.d.map(v=>`<button class="chip ${d===v?'sel':''}" data-td="${esc(v)}">${esc(v)}</button>`).join('')}</div></div>`:''}
+    <div class="field"><label>メモ</label><input id="tmemo" value="${esc(x.memo||'')}" placeholder="なくてもいい"></div>
+    <div class="acts"><button class="btn ghost" data-tdel>この記録を消す</button><button class="btn" data-tok>保存</button></div>`};
+  openSheet('');draw();
+  const close=()=>{sel=null;closeSheet();renderDay()};
+  $('sheet').onclick=e=>{
+    if(e.target.closest('[data-close]')){close();return}
+    const a=e.target.closest('[data-tadj]');if(a){const [id,n]=a.dataset.tadj.split(':');const el=$(id);const [h,m]=el.value.split(':').map(Number);const v=((h*60+m+(+n))%1440+1440)%1440;el.value=`${p2(Math.floor(v/60))}:${p2(v%60)}`;return}
+    const td=e.target.closest('[data-td]');if(td){d=d===td.dataset.td?undefined:td.dataset.td;e.target.closest('.chips').querySelectorAll('.chip').forEach(c=>c.classList.toggle('sel',c.dataset.td===d));return}
+    if(e.target.closest('[data-tendnow]')){save();x.e=now();close();renderAll();toast(`${b.n}　終わり`);return}
+    const del=e.target.closest('[data-tdel]');if(del){armBtn(del,'本当に消す？',()=>{save();log.splice(log.indexOf(x),1);close();renderAll();toast(`${b.n}を消した`)});return}
+    if(e.target.closest('[data-tok]')){
+      const t=now(),ns=fromTv($('ts').value,x.s),ne=$('te')?fromTv($('te').value,x.e):x.e;
+      if(ne!=null&&ne<=ns){toast('終わりが始めより前になっている',false);return}
+      if(ns>t||(ne!=null&&ne>t)){toast('まだ来ていない時刻になっている',false);return}
+      save();x.s=ns;if(ne!=null)x.e=ne;if(b.d){if(d)x.d=d;else delete x.d}
+      const mv=$('tmemo').value.trim();if(mv)x.memo=mv;else delete x.memo;
+      close();renderAll();toast(`${b.n}を直した`);
+    }
+  };
+}
+/* ===== あとから記録（書く・選ぶ） ===== */
+const runningOf=k=>running().find(x=>k==='meal'?MEALK.includes(x.k):x.k===k);
+const ALIAS={'ご飯':'meal','めし':'meal','風呂':'bath','シャワー':'bath','布団畳':'bed','ふとんたたみ':'bed','ユーチューブ':'yt','ようつべ':'yt','エックス':'x','ツイッター':'x','はみがき':'teeth','歯みがき':'teeth','歯磨':'teeth','走':'run','さんぽ':'walk','本':'book','皿洗':'dish','片付け':'tidy','かたづけ':'tidy','話':'chat','起き':'wake','寝た':'sleep','寝る':'sleep','トイレ':'toilet','といれ':'toilet'};
+function clockSec(h,m){let v=(+h)*3600+(+(m||0))*60;if(+h<DAY_START_H)v+=86400;return v}
+function parseText(txt,t){
+  const s=(txt||'').normalize('NFKC').toLowerCase().trim(),r={};if(!s)return r;
+  // 何を：いちばん長く一致した名前
+  let best=null,bl=0;
+  for(const [k,b] of Object.entries(B)){if(b.add||k==='out'||k==='home'||k==='snack')continue;const n=b.n.normalize('NFKC').toLowerCase();if(n&&s.includes(n)&&n.length>bl){best=k;bl=n.length}}
+  for(const [a,k] of Object.entries(ALIAS)){const n=a.toLowerCase();if(s.includes(n)&&n.length>bl&&B[k]){best=k;bl=n.length}}
+  if(best)r.k=best;
+  // いつ
+  let m;
+  if(m=s.match(/(\d{1,2})[:時](\d{1,2})?分?\s*(?:から|〜|~|-|ー|－)\s*(\d{1,2})[:時](\d{1,2})?/)){r.s=clockSec(m[1],m[2]);r.e=clockSec(m[3],m[4]);r.live=false;return r}
+  if(m=s.match(/(\d+)\s*(?:分|ふん|ぷん)前から/))r.s=t-m[1]*60;
+  else if(m=s.match(/(\d+(?:\.\d+)?)\s*時間前から/))r.s=t-Math.round(m[1]*3600);
+  else if(m=s.match(/(\d{1,2})[:時](\d{1,2})?分?から/))r.s=clockSec(m[1],m[2]);
+  if(m=s.match(/(\d+)\s*(?:分|ふん|ぷん)前(?:まで|に(?:終|おわ)|おわ|終)/)){r.e=t-m[1]*60;r.live=false}
+  else if(m=s.match(/(\d{1,2})[:時](\d{1,2})?分?(?:まで|に(?:終|おわ))/)){r.e=clockSec(m[1],m[2]);r.live=false}
+  if(r.s==null&&(m=s.match(/(\d+(?:\.\d+)?)\s*(分|ふん|ぷん|時間)(?:間)?(?:くらい|ぐらい|ほど)?\s*(?:見|読|や|し|食|話|歩|走|使|だけ|寝)/))){const e=r.e??t;r.s=e-Math.round(m[1]*(m[2]==='時間'?3600:60));r.e=e;r.live=false}
+  if(r.s==null&&r.e==null&&(m=s.match(/(\d+)\s*(?:分|ふん|ぷん)前/))){r.e=t-m[1]*60;r.live=false}
+  const done=/(おわ|終わ|終了|おしまい|すんだ|済|やった|した|できた|てきた|てた|行った|いった|見た|みた|読んだ|食べた|たべた|話した)/.test(s);
+  if(done){if(r.live==null)r.live=false;if(r.e==null)r.e=t}
+  else if(/(はじ|始|開始|スタート|する$|やる$|中$)/.test(s)||(r.s!=null&&r.e==null)){r.live=true}
+  return r;
+}
+function openRetro(){
+  const t=now(),f={k:null,s:prevBoundary(t),e:t,live:false};
+  const allK=[...new Set([...G.home.flatMap(g=>g[1]),...G.out[0][1]])].filter(k=>B[k]&&!B[k].add&&k!=='out'&&k!=='home');
+  const rel=[[300,'5分前'],[600,'10分前'],[900,'15分前'],[1800,'30分前'],[3600,'1時間前']];
+  const summary=()=>{if(!f.k)return '何をしたか選ぶ';const n=B[f.k].n,run=runningOf(f.k);
+    if(B[f.k].pt)return `${n}　${hm(f.e)}　を記録`;
+    if(run&&!f.live)return `記録中の${B[run.k].n}を ${hm(f.e)} で終わる`;
+    if(f.live)return `${n}を ${hm(f.s)} から記録中にする`;
+    return `${n}　${hm(Math.min(f.s,f.e-60))}–${hm(f.e)}　を記録`};
+  const draw=()=>{
+    const b=f.k&&B[f.k],pb=prevBoundary(t),run=f.k&&runningOf(f.k);
+    $('rdyn').innerHTML=`<div class="field"><label>何を</label><div class="chips">${allK.map(k=>`<button class="chip ${f.k===k?'sel':''}" data-rk="${k}">${B[k].n}</button>`).join('')}</div></div>
+    ${b&&b.pt?`<div class="field"><label>時刻　<input type="time" class="tin" data-ret value="${tv(f.e)}"></label><div class="opts"><button class="opt ${f.e===t?'sel':''}" data-re="${t}">いま</button>${rel.map(([v,l])=>`<button class="opt ${f.e===t-v?'sel':''}" data-re="${t-v}">${l}</button>`).join('')}</div></div>`:
+    `<div class="field"><label>始め　<input type="time" class="tin" data-rst value="${tv(f.s)}"></label><div class="opts">${run&&!f.live?`<button class="opt ${f.s===run.s?'sel':''}" data-rs="${run.s}">記録中のまま（${hm(run.s)}）</button>`:`<button class="opt ${f.s===pb?'sel':''}" data-rs="${pb}">直前の記録から（${hm(pb)}）</button>`}${rel.map(([v,l])=>`<button class="opt ${f.s===t-v?'sel':''}" data-rs="${t-v}">${l}</button>`).join('')}</div></div>
+     <div class="field"><label>終わり　${f.live?'<span class="num">まだ続いている</span>':`<input type="time" class="tin" data-ret value="${tv(f.e)}">`}</label><div class="opts"><button class="opt ${!f.live&&f.e===t?'sel':''}" data-re="${t}">いま終わった</button><button class="opt ${f.live?'sel':''}" data-rlive>まだ続いている</button>${rel.slice(0,3).map(([v,l])=>`<button class="opt ${!f.live&&f.e===t-v?'sel':''}" data-re="${t-v}">${l}</button>`).join('')}</div></div>`}
+    <button class="btn" data-rok style="width:100%;margin-top:22px;${f.k?'':'opacity:.35'}">${summary()}</button>`;
+  };
+  openSheet(`<div class="sh"><h3>あとから記録</h3><button data-close>閉じる</button></div>
+    <div class="inrow" style="margin-top:12px"><input id="rt" placeholder="例：歯磨き終わり／散歩 10分前から" autocomplete="off"></div>
+    <p class="note">書いても、下から選んでもいい。キーボードのマイクで話してもいい</p><div id="rdyn"></div>`);
+  draw();
+  $('rdyn').onchange=e=>{const el=e.target;if(el.matches('[data-rst]'))f.s=fromTv(el.value,f.s);else if(el.matches('[data-ret]')){f.e=fromTv(el.value,f.e);f.live=false}else return;draw()};
+  $('rt').oninput=e=>{const r=parseText(e.target.value,t);if(r.k){f.k=r.k;const run=runningOf(r.k);if(run&&r.s==null&&!r.live)f.s=run.s}
+    if(r.s!=null)f.s=r.s;if(r.e!=null)f.e=r.e;if(r.live!=null)f.live=r.live;draw()};
+  $('sheet').onclick=e=>{
+    if(e.target.closest('[data-close]')){closeSheet();return}
+    const rk=e.target.closest('[data-rk]');if(rk){f.k=rk.dataset.rk;const run=runningOf(f.k);if(run){f.s=run.s;f.live=false}else if(f.s===undefined)f.s=prevBoundary(t);draw();return}
+    const rs=e.target.closest('[data-rs]');if(rs){f.s=+rs.dataset.rs;draw();return}
+    const re=e.target.closest('[data-re]');if(re){f.e=+re.dataset.re;f.live=false;draw();return}
+    if(e.target.closest('[data-rlive]')){f.live=true;draw();return}
+    if(e.target.closest('[data-rok]')){
+      if(!f.k)return;save();const run=runningOf(f.k);let k=f.k;
+      if(k==='meal'){const h=tod(f.s)/3600;k=h<10.5?'asa':h<15?'hiru':h<17?'snack':'yoru'}
+      const msg=summary().replace(/を記録$|を記録中にする$|で終わる$/,'');
+      if(B[k].pt)log.push({id:nid(),k,s:f.e,pt:1});
+      else if(run&&!f.live){run.s=Math.min(f.s,f.e-60);run.e=f.e}
+      else if(f.live)log.push({id:nid(),k,s:Math.min(f.s,t)});
+      else log.push({id:nid(),k,s:Math.min(f.s,f.e-60),e:f.e});
+      closeSheet();renderAll();toast(msg.trim());
+    }
+  };
+}
 /* ===== タイマー ===== */
 function openTimer(id){
   const x=log.find(y=>y.id===id),b=B[x.k];
@@ -832,7 +935,7 @@ function renderDay(){
   DS=Math.floor(wake/3600)*3600;
   DE=Math.min(28*3600,Math.max(Math.ceil((t+3600)/3600)*3600,...(showPlan?plans[0].filter(p=>p.k&&p.k!=='sleep').map(p=>Math.ceil(p.e/3600)*3600):[0])));
   let h=`<div class="dtop"><span class="dtitle">きょうの記録</span></div>${totalsBox()}
-    <div class="dbar"><span>ブロックを押す → つまみで時間を直す<br>空いている所を押す → あとから記録</span><button class="tog ${showPlan?'on':''}" data-showplan><i></i>予定を重ねる</button></div>`;
+    <div class="dbar"><span>記録を押す → 時刻を直す<br>空いている所を押す → あとから記録</span><button class="tog ${showPlan?'on':''}" data-showplan><i></i>予定を重ねる</button></div>`;
   if(sl){const lat=sl.lat||0;h+=`<button class="sleepr" data-sleep="${sl.id}"><span class="lab">昨夜</span><span class="num">就寝 ${hm(sl.s)}${lat?`　寝つき ${hm(sl.s+lat)}`:''}　起床 ${hm(sl.e)}</span><span class="num r">睡眠 <b>${durTxt(sl.e-sl.s-lat)}</b></span>${sl.memo?`<span class="smemo">${esc(sl.memo)}</span>`:''}</button>`}
   h+=`<div class="day" id="day" style="height:${(DE-DS)*PPS}px">`;
   for(let x=DS;x<DE;x+=3600)h+=`<div class="hr" style="top:${Y(x)}px"><span>${(x/3600)%24}:00</span></div><div class="hr half" style="top:${Y(x+1800)}px"></div>`;
@@ -856,7 +959,7 @@ function openSleepEdit(x){
   };
 }
 function renderAbar(){
-  const a=$('abar');const x=sel&&findItem(sel.col,sel.id);
+  const a=$('abar');a.classList.remove('show');return;const x=sel&&findItem(sel.col,sel.id);
   if(view!=='day'||!x||!x.k){a.classList.remove('show');return}
   const b=B[x.k],t=now();
   a.innerHTML=`<div class="al"><b>${b.n}</b>${x.d?`<span>${x.d}</span>`:''}
@@ -912,7 +1015,7 @@ vDay.addEventListener('pointermove',e=>{
 const ddEnd=e=>{
   if(!dd)return;const d=dd;dd=null;$('tip').style.display='none';
   if(e.type==='pointercancel'||d.moved){if(d.h&&d.moved)buzz();return}
-  if(d.id!=null){sel={col:d.col,id:d.id};buzz();renderDay();renderAbar();return}
+  if(d.id!=null){sel={col:d.col,id:d.id};buzz();renderDay();openRecEdit(findItem('act',d.id));return}
   if(sel){sel=null;renderDay();renderAbar();return}
   const r=vDay.querySelector('.tlc').getBoundingClientRect();
   newAt(DS+Math.floor((e.clientY-r.top)/PPS/900)*900);
@@ -988,6 +1091,7 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#toast,#sheet,#abar,#alert'))return;
   const tab=e.target.closest('[data-tab]');if(tab){show(tab.dataset.tab);return}
   if(e.target.closest('[data-openplan]')){planDay=0;show('plan');return}
+  if(e.target.closest('[data-retro]')){if(view==='edit')show('home');openRetro();return}
   if(e.target.closest('[data-edit]')){show(view==='edit'?'home':'edit');return}
   if(view==='edit'){
     const hy=e.target.closest('[data-hyes]');if(hy){hideBtn(hy.dataset.hyes);return}
