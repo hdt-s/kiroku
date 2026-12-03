@@ -47,8 +47,19 @@ main[hidden]{display:none}
 /* メモの並び */
 .dayhead{display:flex;justify-content:space-between;align-items:center;margin:14px 0 4px}
 .dayhead button{font-size:12px;color:var(--muted);padding:6px 0}
-.m{display:grid;grid-template-columns:44px 1fr;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer}
-.mt{font-size:12px;color:var(--muted);padding-top:2px}
+.m{display:grid;grid-template-columns:62px 1fr auto;gap:12px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.mt{display:flex;flex-direction:column;line-height:1.25}
+.mt .a{font-size:16px;font-weight:500;color:var(--ink)}
+.mt .b{font-size:13.5px;color:var(--ink);opacity:.7}
+.mc{min-width:0}
+.mn{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:500;line-height:1.3}
+.mn i{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+.mn span{word-break:break-word}
+.mo{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.6;word-break:break-word}
+.md{font-size:14px;color:var(--ink);opacity:.8;padding-top:2px;text-align:right;white-space:nowrap}
+.m.note .mn{font-size:15px;font-weight:400;color:var(--muted)}
+.m.note .mn i{display:none}
+.m.warn .mo{color:#d6a64f}
 .mx{font-size:16px;line-height:1.4;word-break:break-word}
 .mi{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);margin-top:4px}
 .mi i{width:6px;height:6px;border-radius:50%;background:var(--c);flex:none}
@@ -312,8 +323,28 @@ function renderMemo(){
   if(!list.length)h+=`<div class="empty">まだメモがない。<br>下に <b>「起きた」</b> <b>「歯磨きおわり」</b> <b>「AIはじめ」</b> のように書いて送る。<br>「〇〇おわり」は前のメモから今まで、「〇〇はじめ」は今から始まり、「トイレ」はその時刻として数える。<br>「散歩 10分前から」「読書 7:10-7:40」「YouTube 20分」も分かる。<br>時間に数えないメモは「※」から書く。</div>`;
   const evT=m=>{const v=m.iv;return v&&v.src===m?(v.t??v.s):m.t};
   const lateOf=m=>{const v=m.iv;const ref=v&&v.src===m?(v.e??v.t??m.t):m.t;return m.t-ref>10*MIN};
-  h+=[...list].sort((a,b)=>evT(a)-evT(b)||a.t-b.t).map(m=>`<div class="m" data-mid="${m.id}"><span class="mt num">${hm(evT(m))}</span><div><div class="mx">${esc(m.x)}</div>${describe(m,t)}${lateOf(m)?`<div class="mi">${hm(m.t)}に記入</div>`:''}</div></div>`).join('');
+  h+=[...list].sort((a,b)=>evT(a)-evT(b)||a.t-b.t).map(m=>row(m,t,lateOf(m))).join('');
   v.innerHTML=h;if(atBottom||v.dataset.first!=='1'){v.scrollTop=v.scrollHeight;v.dataset.first='1'}
+}
+// 1行：左に時刻（目立たせる）、真ん中に読み取った名前（大きく）、右に長さ。書いた文は下に小さく
+function row(m,t,late){
+  const p=m.p||{},v=m.iv,raw=m.x.normalize('NFKC').trim();
+  let a=hm(m.t),b='',name=raw,du='',sub=[],cls='',c='var(--muted)';
+  if(p.kind==='note'){cls='note';du='メモ'}
+  else if(p.kind==='wake'){name='起床';c=colorOf('睡眠');if(v&&v.sleep){sub.push(`睡眠 ${hm(v.s)}–${hm(v.e)}・${dur(v.e-v.s)}`)}}
+  else if(p.kind==='sleep'){name='就寝';c=colorOf('睡眠');a=hm(p.s??m.t);sub.push(v&&v.e?`${hm(v.e)} に起床`:'起床まで')}
+  else if(v){
+    name=v.name;c=colorOf(v.name);
+    if(/\d{1,2}[:時.]\d{2}/.test(v.name)){cls='warn';sub.push('時刻の書き方が読めなかったかも。押して直せる')}
+    if(v.t!=null){a=hm(v.t);du='時刻'}
+    else if(v.src!==m){a=hm(v.s);b='–'+hm(v.e??t);du=dur((v.e??t)-v.s);sub.push('おわり')}
+    else{a=hm(v.s);b=v.e==null?'– いま':'–'+hm(v.e);du=v.e==null?`<span data-since="${v.s}">${hms(t-v.s)}</span>`:dur(v.e-v.s);
+      if(v.guess)sub.push('前の記録から');if(v.long){cls='warn';sub.push('長すぎる？押して直せる')}}
+  }
+  if(raw!==name)sub.unshift(`「${esc(raw)}」`);
+  if(late)sub.push(`${hm(m.t)}に記入`);
+  return `<div class="m ${cls}" data-mid="${m.id}" style="--c:${c}"><div class="mt num"><span class="a">${a}</span>${b?`<span class="b">${b}</span>`:''}</div>
+    <div class="mc"><div class="mn"><i></i><span>${esc(name)}</span></div>${sub.length?`<div class="mo">${sub.join('　')}</div>`:''}</div><div class="md num">${du}</div></div>`;
 }
 const dayLabel=ds=>{const d=new Date(ds);return `${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`};
 
