@@ -165,7 +165,9 @@ const winOf=ds=>[ds+DAY_START_H*H,ds+(24+DAY_START_H)*H];
 const KEY='kiroku-memo-v1';
 let db={memos:[],seq:1};
 try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&Array.isArray(o.memos))db=o}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+// 読み取った結果（p・iv）はメモに一時的に付けているだけ。保存には入れない（入れると循環して保存できない）
+const ser=()=>JSON.stringify(db,(k,v)=>k==='p'||k==='iv'?undefined:v);
+const save=()=>{try{localStorage.setItem(KEY,ser())}catch(e){toast('保存できなかった',false)}};
 const nid=()=>db.seq++;
 
 /* ---------- 読み取り（AIなし・決まった言い方） ---------- */
@@ -288,7 +290,7 @@ function renderQC(){
 }
 function send(text,at){
   text=(text||'').trim();if(!text)return;
-  snap=JSON.stringify(db);
+  snap=ser();
   const m={id:nid(),t:at??now(),x:text};db.memos.push(m);save();
   $('in').value='';renderQC();dayOff=0;render();
   const D=dayData(),mm=D.list.find(x=>x.id===m.id);
@@ -352,8 +354,8 @@ function openEdit(m){
     if(e.target.closest('[data-close]')){s.classList.remove('show');return}
     const a=e.target.closest('[data-adj]');if(a){const el=$('et'),[hh,mi]=el.value.split(':').map(Number),v=((hh*60+mi+(+a.dataset.adj))%1440+1440)%1440;el.value=`${p2(Math.floor(v/60))}:${p2(v%60)}`;return}
     const d=e.target.closest('[data-del]');if(d){if(!d.dataset.armed){d.dataset.armed=1;d.textContent='本当に消す？';d.classList.add('red');setTimeout(()=>{if(d.isConnected){delete d.dataset.armed;d.textContent='このメモを消す';d.classList.remove('red')}},3500);return}
-      snap=JSON.stringify(db);db.memos=db.memos.filter(x=>x!==m);save();s.classList.remove('show');render();toast('メモを消した');return}
-    if(e.target.closest('[data-ok]')){const x=$('ex').value.trim();if(!x)return;snap=JSON.stringify(db);m.x=x;
+      snap=ser();db.memos=db.memos.filter(x=>x!==m);save();s.classList.remove('show');render();toast('メモを消した');return}
+    if(e.target.closest('[data-ok]')){const x=$('ex').value.trim();if(!x)return;snap=ser();m.x=x;
       const v=$('et').value;if(v&&v!==tv(m.t)){const [hh,mi]=v.split(':');m.t=clockMs(hh,mi,m.t)}
       save();s.classList.remove('show');render();toast('直した',false)}
   };
@@ -362,7 +364,7 @@ function openEdit(m){
 /* ---------- 取り込み・書き出し ---------- */
 function importOld(){
   try{const o=JSON.parse(localStorage.getItem('kiroku-v1'));const B=o.B||{};const nm=x=>x.ks?x.ks.map(k=>(B[k]||{}).n||k).join('／'):((B[x.k]||{}).n||x.k);
-    let n=0;snap=JSON.stringify(db);
+    let n=0;snap=ser();
     for(const [key,day] of Object.entries(o.days||{})){const [y,mo,d]=key.split('-').map(Number);const base=new Date(y,mo-1,d).getTime();
       for(const x of day.log||[]){if(!x.k)continue;const at=sec=>base+sec*1000;
         if(x.k==='sleep'){db.memos.push({id:nid(),t:at(x.s),x:'寝る'});n++;continue}
@@ -374,7 +376,7 @@ function importOld(){
   }catch(e){toast('取り込めなかった',false)}
 }
 async function exportData(){
-  const json=JSON.stringify(db),f=new File([json],`kiroku-memo-${tv(now()).replace(':','')}.json`,{type:'application/json'});
+  const json=ser(),f=new File([json],`kiroku-memo-${tv(now()).replace(':','')}.json`,{type:'application/json'});
   try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(json);toast('コピーした',false)}catch(e){toast('書き出せなかった',false)}
 }
