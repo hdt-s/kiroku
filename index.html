@@ -200,6 +200,9 @@ input[type=time]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.5}
 .blist{margin-top:10px}
 .bl{display:flex;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
 .bl .r{margin-left:auto;color:var(--muted);font-size:12.5px}
+.bl .mv{width:40px;height:34px;margin-left:6px;border-radius:9px;background:var(--fill);font-size:15px;flex:none}
+.bl .mv:first-of-type{margin-left:12px}
+.bl .mv:disabled{opacity:.25}
 .smemo{width:100%;font-size:12px;color:var(--muted);margin-top:4px}
 .tot2{padding:14px 0 16px;border-bottom:1px solid var(--line)}
 .t2h{display:flex;justify-content:space-between;align-items:baseline}
@@ -691,7 +694,7 @@ function openRetro(){
     const endF=`<div class="field"><label>終わり　${f.live&&!multi?'<span class="num">まだ続いている</span>':`<input type="time" class="tin" data-ret value="${tv(f.e)}">`}</label><div class="opts"><button class="opt ${(!f.live||multi)&&f.e===t?'sel':''}" data-re="${t}">いま終わった</button>${multi?'':`<button class="opt ${f.live?'sel':''}" data-rlive>まだ続いている</button>`}${rel.slice(0,3).map(([v,l])=>`<button class="opt ${(!f.live||multi)&&f.e===t-v?'sel':''}" data-re="${t-v}">${l}</button>`).join('')}</div></div>`;
     if(multi){
       h+=startF+endF+`<div class="field"><label>並べ方</label><div class="seg" style="margin:0"><button data-rmode="seq" class="${f.mode==='seq'?'on':''}">順番に</button><button data-rmode="same" class="${f.mode==='same'?'on':''}">同じ時間に</button></div>
-        <div class="blist">${layout().map((p,i)=>`<div class="bl"><b class="ord">${i+1}</b><span>${B[p.k].n}</span><span class="num r">${B[p.k].pt?hm(p.s):`${hm(p.s)}–${hm(p.e)}`}</span></div>`).join('')}</div></div>`;
+        <div class="blist">${layout().map((p,i,a)=>`<div class="bl"><b class="ord">${i+1}</b><span>${B[p.k].n}</span><span class="num r">${B[p.k].pt?hm(p.s):`${hm(p.s)}–${hm(p.e)}`}</span>${f.mode==='seq'?`<button class="mv" data-mv="${i}:-1" ${i===0?'disabled':''}>↑</button><button class="mv" data-mv="${i}:1" ${i===a.length-1?'disabled':''}>↓</button>`:''}</div>`).join('')}</div></div>`;
     }else if(b&&b.pt){
       h+=`<div class="field"><label>時刻　<input type="time" class="tin" data-ret value="${tv(f.e)}"></label><div class="opts"><button class="opt ${f.e===t?'sel':''}" data-re="${t}">いま</button>${rel.map(([v,l])=>`<button class="opt ${f.e===t-v?'sel':''}" data-re="${t-v}">${l}</button>`).join('')}</div></div>`;
     }else h+=startF+endF;
@@ -711,6 +714,7 @@ function openRetro(){
     const rk=e.target.closest('[data-rk]');if(rk){const k=rk.dataset.rk,i=f.ks.indexOf(k);if(i>=0)f.ks.splice(i,1);else f.ks.push(k);
       if(f.ks.length===1)single();else if(f.ks.length>1)f.live=false;draw();return}
     const rm=e.target.closest('[data-rmode]');if(rm){f.mode=rm.dataset.rmode;draw();return}
+    const mv=e.target.closest('[data-mv]');if(mv){const [i,d]=mv.dataset.mv.split(':').map(Number),j=i+d;if(j>=0&&j<f.ks.length){[f.ks[i],f.ks[j]]=[f.ks[j],f.ks[i]];buzz(5);draw()}return}
     const rs=e.target.closest('[data-rs]');if(rs){f.s=+rs.dataset.rs;draw();return}
     const re=e.target.closest('[data-re]');if(re){f.e=+re.dataset.re;f.live=false;draw();return}
     if(e.target.closest('[data-rlive]')){f.live=true;draw();return}
