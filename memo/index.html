@@ -352,7 +352,9 @@ function renderDay(){
   const iv=R.iv.filter(v=>!v.sleep&&(v.e??t)>w0&&v.s<w1).map(v=>({...v,s:Math.max(v.s,w0),e:Math.min(v.e??t,w1),live:v.e==null}));
   const pts=R.pts.filter(p=>p.t>=w0&&p.t<w1);
   const sl=R.iv.filter(v=>v.sleep&&v.e&&v.e>=w0&&v.e<w1).pop();
-  const startT=sl?sl.e:(D.list[0]?D.list[0].t:null);
+  // 1日の始まり：起床があればその時刻、なければいちばん早い記録（送った時刻ではなく、記録の中身の時刻）
+  const cand=[...iv.map(v=>v.s),...pts.map(p=>p.t),...(D.list[0]?[D.list[0].t]:[])];
+  const startT=sl?sl.e:(cand.length?Math.min(...cand):null);
   // 合計（名前ごと）
   const tot={};for(const v of iv)tot[v.name]=(tot[v.name]||0)+(v.e-v.s);
   const ks=Object.keys(tot).sort((a,b)=>tot[b]-tot[a]);
