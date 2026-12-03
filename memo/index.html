@@ -177,10 +177,10 @@ const KEY='kiroku-memo-v1';
 let db={memos:[],seq:1};
 try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&Array.isArray(o.memos))db=o}catch(e){}
 // 読み取った結果（p・iv）はメモに一時的に付けているだけ。保存には入れない（入れると循環して保存できない）
-const ser=()=>JSON.stringify(db,(k,v)=>k==='p'||k==='iv'?undefined:v);
+const ser=()=>JSON.stringify(db,(k,v)=>k==='p'||k==='iv'||k==='units'?undefined:v);
 const save=()=>{try{localStorage.setItem(KEY,ser())}catch(e){toast('保存できなかった',false)}schedSync()};
 /* ---------- 同期：非公開の GitHub に送る（Claude が読めるように） ---------- */
-const serUp=()=>JSON.stringify({memos:db.memos,updated:new Date().toISOString()},(k,v)=>k==='p'||k==='iv'?undefined:v,1);
+const serUp=()=>JSON.stringify({memos:db.memos,updated:new Date().toISOString()},(k,v)=>k==='p'||k==='iv'||k==='units'?undefined:v,1);
 const b64=str=>btoa(unescape(encodeURIComponent(str)));
 let syncT=null,syncing=false;
 function schedSync(ms=8000){if(!db.sync||!db.sync.token)return;clearTimeout(syncT);syncT=setTimeout(syncNow,ms)}
@@ -222,7 +222,8 @@ const nid=()=>db.seq++;
 /* ---------- 読み取り（AIなし・決まった言い方） ---------- */
 const WAKE=new Set(['起きた','起床','おはよう','目覚めた','起きる']);
 const SLEEP=new Set(['寝る','就寝','おやすみ','ねる','寝ます','布団に入った']);
-const POINTS=new Set(['トイレ','水','水飲み','薬','うんこ','おしっこ']);
+const POINTS=new Set(['トイレ','水','水飲み','薬','うんこ','おしっこ','出発','帰宅','到着','出かける']);
+const BRIEF=new Set(['トイレ','水','水飲み','薬','うんこ','おしっこ']);  // すぐ終わる出来事は区切りに数えない（出発などは数える）
 const ALIAS={'はみがき':'歯磨き','歯みがき':'歯磨き','歯磨':'歯磨き','ご飯':'ごはん','風呂':'お風呂','ユーチューブ':'YouTube','youtube':'YouTube','ようつべ':'YouTube','エックス':'X','x':'X','ツイッター':'X','ai':'AI','a4':'A4'};
 const END_RE=/(おわり|終わり|終わった|おわった|終了|おしまい|済み|済|すんだ|した|やった|できた|行ってきた|行った|いった|食べた|たべた|見た|みた|読んだ|話した|飲んだ|浴びた|入った|洗った|干した|畳んだ|たたんだ|乾かした|磨いた)$/;
 const START_RE=/(はじめ|始め|はじめる|始める|開始|スタート|する|やる|中)$/;
@@ -241,29 +242,40 @@ function parseMemo(m){
     if(g=cut(/(\d+)\s*(?:分|ふん|ぷん)前(?:まで|に)?/))r.e=m.t-g[1]*MIN;
     else if(g=cut(/(\d{1,2})[:時.](\d{1,2})?分?(?:まで|に)/))r.e=clockMs(g[1],g[2],m.t);
     if(g=cut(/(\d+(?:\.\d+)?)\s*(分|ふん|ぷん|時間)(?:間|くらい|ぐらい|ほど)?/))r.dur=Math.round(g[1]*(g[2]==='時間'?H:MIN));
+    // 「8.00出発」「8時40分 仕事おわり」：から・まで のない時刻＝その出来事の時刻
+    if(r.s==null&&r.e==null&&(g=cut(/(\d{1,2})(?:[:.](\d{2})|時(?:(\d{1,2})分?)?)/)))r.at=clockMs(g[1],g[2]??g[3],m.t);
   }
   let start=false,end=false,mm;
   if(mm=s.match(/^(いまから|今から)/)){start=true;s=s.slice(mm[0].length)}
   s=s.replace(/[。、,.!！?？\s]+$/,'');
   if(mm=s.match(END_RE)){end=true;s=s.slice(0,mm.index)}
   else if(mm=s.match(START_RE)){if(s.length>mm[0].length){start=true;s=s.slice(0,mm.index)}}
+  s=s.replace(/(実質|ほぼ|だいたい|大体|一旦|いったん|やっと|ようやく|ちょうど|とりあえず|完全に|無事に?|全部)/g,'');
   s=s.replace(/^[\s、,を]+|[\s、,をはがにでと]+$/g,'').trim();
   const al=ALIAS[s.toLowerCase()];if(al)s=al;
   r.name=s;
   if(!s)return {kind:'note'};
-  if(WAKE.has(s))return {kind:'wake',e:r.e};
-  if(SLEEP.has(s))return {kind:'sleep',s:r.s};
+  if(WAKE.has(s))return {kind:'wake',e:r.e??r.at};
+  if(SLEEP.has(s))return {kind:'sleep',s:r.s??r.at};
   if(m.kind)r.kind=m.kind;
   else if(r.range)r.kind='range';
+  else if(r.at!=null){if(end){r.e=r.at;r.kind='end'}else if(start){r.s=r.at;r.kind='start'}else{r.e=r.at;r.kind='point'}}
   else if(POINTS.has(s)&&r.s==null&&!r.dur)r.kind='point';
   else if(start||(r.s!=null&&r.e==null&&!end&&!r.dur))r.kind='start';
   else r.kind='end';
   return r;
 }
+// 「8.00出発、8.40仕事おわり」のように時刻つきの出来事が2つ以上なら、「、」や改行で区切って別々に読む
+function splitUnits(m){
+  const parts=m.x.normalize('NFKC').split(/[、,。\n]|→/).map(x=>x.trim()).filter(Boolean);
+  const timed=parts.filter(x=>/\d{1,2}(?:[:.]\d{2}|時)/.test(x)).length;
+  if(parts.length>1&&timed>=2)return parts.map((x,i)=>({m,x,t:m.t,kind:null,i}));
+  return [{m,x:m.x,t:m.t,kind:m.kind,i:0}];
+}
 // メモの列 → 時間の区切り（毎回作り直す）
 function interpret(list,now){
   const iv=[],pts=[],open={};let prev=null,sleep=null;
-  for(const m of list){
+  for(const mm0 of list){mm0.units=splitUnits(mm0);for(const m of mm0.units){
     const p=parseMemo(m);m.p=p;m.iv=null;
     if(p.kind==='note'){continue}
     if(p.kind==='wake'){const t=p.e??m.t;if(sleep){const v={name:'睡眠',s:sleep.s,e:t,sleep:true,src:m};iv.push(v);m.iv=v;sleep.m.iv=v;sleep=null}
@@ -271,14 +283,14 @@ function interpret(list,now){
     if(p.kind==='sleep'){const t=p.s??m.t;for(const k in open){const o=open[k];o.v.e=t;delete open[k]}sleep={s:t,m};prev=t;continue}
     if(p.kind==='range'){const v={name:p.name,s:Math.min(p.s,p.e-MIN),e:p.e,src:m};iv.push(v);m.iv=v;prev=Math.max(prev??0,p.e);continue}  // 後から書いた範囲は、範囲の終わりが区切り
     if(p.kind==='start'){const t=p.s??m.t;if(open[p.name])open[p.name].v.e=t;const v={name:p.name,s:t,e:null,src:m};iv.push(v);open[p.name]={v};m.iv=v;prev=Math.max(prev??0,t);continue}
-    if(p.kind==='point'){const t=p.e??m.t;const v={name:p.name,t,src:m};pts.push(v);m.iv=v;continue}  // 時刻だけのメモは「前のメモ」に数えない
+    if(p.kind==='point'){const t=p.e??m.t;const v={name:p.name,t,src:m};pts.push(v);m.iv=v;if(!BRIEF.has(p.name))prev=Math.max(prev??0,t);continue}
     // end：〇〇おわり／ただの〇〇
     const e=p.e??m.t;let s,guess=false;
     if(open[p.name]){const v=open[p.name].v;v.e=e;delete open[p.name];m.iv=v;prev=Math.max(prev??0,e);continue}
     if(p.s!=null)s=p.s;else if(p.dur)s=e-p.dur;else{s=prev??e-5*MIN;guess=true}
     if(s>=e)s=e-MIN;
     const v={name:p.name,s,e,src:m,guess,long:guess&&e-s>90*MIN};iv.push(v);m.iv=v;prev=Math.max(prev??0,e);
-  }
+  }}
   if(sleep){const v={name:'睡眠',s:sleep.s,e:null,sleep:true,src:sleep.m};iv.push(v);sleep.m.iv=v}
   return {iv,pts,open:Object.values(open).map(o=>o.v),prev};
 }
@@ -323,12 +335,12 @@ function renderMemo(){
   if(!list.length)h+=`<div class="empty">まだメモがない。<br>下に <b>「起きた」</b> <b>「歯磨きおわり」</b> <b>「AIはじめ」</b> のように書いて送る。<br>「〇〇おわり」は前のメモから今まで、「〇〇はじめ」は今から始まり、「トイレ」はその時刻として数える。<br>「散歩 10分前から」「読書 7:10-7:40」「YouTube 20分」も分かる。<br>時間に数えないメモは「※」から書く。</div>`;
   const evT=m=>{const v=m.iv;return v&&v.src===m?(v.t??v.s):m.t};
   const lateOf=m=>{const v=m.iv;const ref=v&&v.src===m?(v.e??v.t??m.t):m.t;return m.t-ref>10*MIN};
-  h+=[...list].sort((a,b)=>evT(a)-evT(b)||a.t-b.t).map(m=>row(m,t,lateOf(m))).join('');
+  h+=list.flatMap(m=>m.units||[]).sort((a,b)=>evT(a)-evT(b)||a.t-b.t||a.i-b.i).map(u=>row(u,t,lateOf(u))).join('');
   v.innerHTML=h;if(atBottom||v.dataset.first!=='1'){v.scrollTop=v.scrollHeight;v.dataset.first='1'}
 }
 // 1行：左に時刻（目立たせる）、真ん中に読み取った名前（大きく）、右に長さ。書いた文は下に小さく
 function row(m,t,late){
-  const p=m.p||{},v=m.iv,raw=m.x.normalize('NFKC').trim();
+  const p=m.p||{},v=m.iv,raw=(m.m||m).x.normalize('NFKC').trim();
   let a=hm(m.t),b='',name=raw,du='',sub=[],cls='',c='var(--muted)';
   if(p.kind==='note'){cls='note';du='メモ'}
   else if(p.kind==='wake'){name='起床';c=colorOf('睡眠');if(v&&v.sleep){sub.push(`睡眠 ${hm(v.s)}–${hm(v.e)}・${dur(v.e-v.s)}`)}}
@@ -343,7 +355,7 @@ function row(m,t,late){
   }
   if(raw!==name)sub.unshift(`「${esc(raw)}」`);
   if(late)sub.push(`${hm(m.t)}に記入`);
-  return `<div class="m ${cls}" data-mid="${m.id}" style="--c:${c}"><div class="mt num"><span class="a">${a}</span>${b?`<span class="b">${b}</span>`:''}</div>
+  return `<div class="m ${cls}" data-mid="${(m.m||m).id}" style="--c:${c}"><div class="mt num"><span class="a">${a}</span>${b?`<span class="b">${b}</span>`:''}</div>
     <div class="mc"><div class="mn"><i></i><span>${esc(name)}</span></div>${sub.length?`<div class="mo">${sub.join('　')}</div>`:''}</div><div class="md num">${du}</div></div>`;
 }
 const dayLabel=ds=>{const d=new Date(ds);return `${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`};
@@ -352,7 +364,7 @@ const dayLabel=ds=>{const d=new Date(ds);return `${d.getMonth()+1}月${d.getDate
 const DEFAULTS=['起きた','歯磨き','ごはん','AI','YouTube','X','トイレ','散歩','読書','寝る'];
 function quickNames(){
   const cnt={},rec={},t=now();
-  for(const m of db.memos){const p=parseMemo(m);if(!p.name||p.kind==='note')continue;const n=p.kind==='wake'?'起きた':p.kind==='sleep'?'寝る':p.name;cnt[n]=(cnt[n]||0)+1;rec[n]=Math.max(rec[n]||0,m.t)}
+  for(const m of db.memos.flatMap(splitUnits)){const p=parseMemo(m);if(!p.name||p.kind==='note')continue;const n=p.kind==='wake'?'起きた':p.kind==='sleep'?'寝る':p.name;cnt[n]=(cnt[n]||0)+1;rec[n]=Math.max(rec[n]||0,m.t)}
   const ns=Object.keys(cnt).sort((a,b)=>(cnt[b]+(t-rec[b]<3*H?3:0))-(cnt[a]+(t-rec[a]<3*H?3:0)));
   for(const d of DEFAULTS)if(!ns.includes(d))ns.push(d);
   return ns.slice(0,14);
@@ -409,8 +421,8 @@ function renderDay(){
   h+=`<div class="names">${ks.map(k=>`<span style="--c:${colorOf(k)}"><i></i><em>${esc(k)}</em><b class="num">${hmDur(tot[k])}</b></span>`).join('')||'<span class="note" style="margin:0">まだない</span>'}</div></div>`;
   // 時間の流れ（空白も出す）
   const rows=[...iv.map(v=>({k:'iv',s:v.s,v})),...pts.map(p=>({k:'pt',s:p.t,p})),...gaps.map(g=>({k:'gap',s:g[0],g}))].sort((a,b)=>a.s-b.s||({pt:0,iv:1,gap:2}[a.k]-{pt:0,iv:1,gap:2}[b.k]));
-  h+=`<div class="sec">時間の流れ</div>`+(rows.map(r=>r.k==='iv'?`<div class="it" data-mid="${r.v.src.id}" style="--c:${colorOf(r.v.name)}"><span class="tm num">${hm(r.v.s)}–${r.v.live?'いま':hm(r.v.e)}</span><span class="nm"><i></i>${esc(r.v.name)}</span><span class="du num">${dur(r.v.e-r.v.s)}</span></div>`
-    :r.k==='pt'?`<div class="it pt" data-mid="${r.p.src.id}" style="--c:${colorOf(r.p.name)}"><span class="tm num">${hm(r.p.t)}</span><span class="nm"><i></i>${esc(r.p.name)}</span><span class="du"></span></div>`
+  h+=`<div class="sec">時間の流れ</div>`+(rows.map(r=>r.k==='iv'?`<div class="it" data-mid="${(r.v.src.m||r.v.src).id}" style="--c:${colorOf(r.v.name)}"><span class="tm num">${hm(r.v.s)}–${r.v.live?'いま':hm(r.v.e)}</span><span class="nm"><i></i>${esc(r.v.name)}</span><span class="du num">${dur(r.v.e-r.v.s)}</span></div>`
+    :r.k==='pt'?`<div class="it pt" data-mid="${(r.p.src.m||r.p.src).id}" style="--c:${colorOf(r.p.name)}"><span class="tm num">${hm(r.p.t)}</span><span class="nm"><i></i>${esc(r.p.name)}</span><span class="du"></span></div>`
     :`<div class="it gap"><span class="tm num">${hm(r.g[0])}–${hm(r.g[1])}</span><span class="nm">記録なし</span><span class="du num">${dur(r.g[1]-r.g[0])}</span></div>`).join('')||'<div class="empty">まだ記録がない</div>');
   const old=localStorage.getItem('kiroku-v1');
   h+=`<div class="foot">${old&&!db.imported?'<button data-import>ボタン版の記録を取り込む</button>':''}<button data-sync>Claude にも見せる：${esc(syncStatus())}</button><button data-export>メモを書き出す（バックアップ）</button><a href="../">ボタン版を開く</a></div>`;
