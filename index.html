@@ -407,7 +407,8 @@ let mode='home', view='home', dayIdx=0, sel=null, showAllCmp=false;
 /* ===== 保存（このスマホの中だけ） ===== */
 const STORE='kiroku-v1';
 let db={days:{}},curKey=null,tomorrowKey=null,log=[],plans={0:[],1:[]};
-function loadDB(){try{const o=JSON.parse(localStorage.getItem(STORE)||'null');if(o){db=o;db.days=db.days||{};seq=o.seq||1;mode=o.mode||'home';if(o.G)G=o.G;if(o.hidden)hidden=o.hidden;if(o.B)Object.assign(B,o.B);if(o.EXN)Object.assign(EXN,o.EXN);
+let LATS=[0,900,1800,3600,5400,7200];  // 寝つくまでの候補（秒）。足した分も覚える
+function loadDB(){try{const o=JSON.parse(localStorage.getItem(STORE)||'null');if(o){db=o;db.days=db.days||{};seq=o.seq||1;mode=o.mode||'home';if(o.G)G=o.G;if(o.hidden)hidden=o.hidden;if(o.B)Object.assign(B,o.B);if(o.EXN)Object.assign(EXN,o.EXN);if(Array.isArray(o.lats))LATS=o.lats;
   if((o.ver||1)<2){const r=(k,a,b)=>{if(B[k]&&B[k].n===a)B[k].n=b};r('wake','起きた','起床');r('sleep','寝る','就寝');
     if(B.bed&&B.bed.n==='ベッド直し'){B.bed.n='布団たたみ';delete B.bed.pt;B.bed.end=1}}}}catch(e){}
   db.ver=2}
@@ -419,7 +420,7 @@ function bindDay(){
 function persist(){
   if(!curKey)return;
   db.days[curKey].log=log;db.days[curKey].plans=plans[0];db.days[tomorrowKey].plans=plans[1];
-  Object.assign(db,{seq,mode,G,hidden,B,EXN,saved:Date.now()});
+  Object.assign(db,{seq,mode,G,hidden,B,EXN,lats:LATS,saved:Date.now()});
   try{localStorage.setItem(STORE,JSON.stringify(db))}catch(e){}
 }
 function rollover(){  // 朝4時をまたいだら、記録中のものを新しい日へ持ち越す
@@ -559,17 +560,27 @@ function openRunSheet(){
   };
 }
 function flash(k){const el=document.querySelector(`.tile[data-k="${k}"]`);if(el){el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}}
-const LAT=[[0,'すぐ'],[900,'15分'],[1800,'30分'],[3600,'1時間'],[5400,'1時間半'],[7200,'2時間']];
+const latL=v=>v?durTxt(v):'すぐ';
+// 「＋」で分を入れて候補を足す。足した候補は短い順に並び、次からも出る
+function latAddUI(btn,onAdd){
+  const box=btn.closest('.chips,.opts');btn.remove();
+  box.insertAdjacentHTML('afterend',`<div class="inrow lat-in"><input id="latv" type="number" inputmode="numeric" min="1" max="600" placeholder="何分？"><button class="btn" data-latsave>足す</button></div>`);
+  $('latv').focus();
+  $('sheet').querySelector('[data-latsave]').onclick=ev=>{ev.stopPropagation();const m=Math.round(+$('latv').value);if(!(m>0&&m<=600))return;
+    const v=m*60;if(!LATS.includes(v)){LATS.push(v);LATS.sort((a,b)=>a-b)}persist();onAdd(v)};
+}
 function openLatency(sl,auto){
   hideToast();
   const draw=()=>{$('sheet').innerHTML=`<div class="sh"><h3>おはよう<small class="num">就寝 ${hm(sl.s)}</small></h3><button data-close>閉じる</button></div>
     <p class="sub">寝つくまで、どのくらいかかった？（選ばなくてもいい）</p>
-    <div class="chips">${LAT.map(([v,l])=>`<button class="chip ${(sl.lat||0)===v&&sl.lat!=null?'sel':''}" data-lat="${v}">${l}</button>`).join('')}</div>${auto?'<div class="timer"><i></i></div>':''}`};
+    <div class="chips">${LATS.map(v=>`<button class="chip ${(sl.lat||0)===v&&sl.lat!=null?'sel':''}" data-lat="${v}">${latL(v)}</button>`).join('')}<button class="chip ghost" data-latadd>＋</button></div>${auto?'<div class="timer"><i></i></div>':''}`};
   openSheet('');draw();if(auto)autoClose(10000);
   $('sheet').onclick=e=>{
     if(e.target.closest('[data-close]')){closeSheet();return}
+    const done=v=>{sl.lat=v;closeSheet();renderAll();toast(sl.lat?`寝つき ${hm(sl.s+sl.lat)}`:'すぐ寝た',false)};
+    const ad=e.target.closest('[data-latadd]');if(ad){stopAuto();latAddUI(ad,done);return}
     const l=e.target.closest('[data-lat]');if(!l){stopAuto();return}
-    sl.lat=+l.dataset.lat;closeSheet();renderAll();toast(sl.lat?`寝つき ${hm(sl.s+sl.lat)}`:'すぐ寝た',false);
+    done(+l.dataset.lat);
   };
 }
 // 「終わりに押す」：直前の記録の区切りから今までを、その行動にする
@@ -971,12 +982,13 @@ function renderDay(){
 function openSleepEdit(x){
   const draw=()=>{const s=$('sheet');s.innerHTML=`<div class="sh"><h3>昨夜の睡眠<small class="num">${durTxt(x.e-x.s-(x.lat||0))}</small></h3><button data-close>閉じる</button></div>
     <div class="field"><label>就寝（布団に入った）</label><div class="adj"><span class="t num">${hm(x.s)}</span><button data-sa="s:-900">−15分</button><button data-sa="s:-300">−5分</button><button data-sa="s:300">+5分</button><button data-sa="s:900">+15分</button></div></div>
-    <div class="field"><label>寝つくまで</label><div class="opts">${LAT.map(([v,l])=>`<button class="opt ${(x.lat||0)===v?'sel':''}" data-lat="${v}">${l}</button>`).join('')}</div></div>
+    <div class="field"><label>寝つくまで</label><div class="opts">${LATS.map(v=>`<button class="opt ${(x.lat||0)===v?'sel':''}" data-lat="${v}">${latL(v)}</button>`).join('')}<button class="opt" data-latadd style="background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)">＋</button></div></div>
     <div class="field"><label>起床</label><div class="adj"><span class="t num">${hm(x.e)}</span><button data-sa="e:-900">−15分</button><button data-sa="e:-300">−5分</button><button data-sa="e:300">+5分</button><button data-sa="e:900">+15分</button></div></div>
     <div class="field"><label>メモ</label><div class="inrow"><input id="smemo" value="${esc(x.memo||'')}" placeholder="例：なかなか寝つけなかった"><button class="btn sub2" data-smsave>保存</button></div></div>`};
   openSheet('');draw();
   $('sheet').onclick=e=>{
     if(e.target.closest('[data-close]')){closeSheet();return}
+    const ad=e.target.closest('[data-latadd]');if(ad){latAddUI(ad,v=>{x.lat=v;draw();renderDay()});return}
     const lt=e.target.closest('[data-lat]');if(lt){x.lat=+lt.dataset.lat;draw();renderDay();return}
     if(e.target.closest('[data-smsave]')){const v=$('smemo').value.trim();if(v)x.memo=v;else delete x.memo;draw();renderDay();toast('メモを残した',false);return}
     const a=e.target.closest('[data-sa]');if(!a)return;const [f,d]=a.dataset.sa.split(':');
