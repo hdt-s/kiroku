@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>きろく</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="きろく">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#121211">
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#121211;--fill:#1d1d1b;--fill2:#262624;--line:#2c2c29;--ink:#ecebe7;--muted:#7d7b75;--inv:#121211;--tabon:#34342f;--red:#ff6f63;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#000;overflow:hidden;touch-action:manipulation;-webkit-text-size-adjust:100%}
+body{color:var(--ink);font-family:Inter,"Zen Kaku Gothic New",-apple-system,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;display:flex;justify-content:center}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+input{font:inherit;color:var(--ink);border:0;outline:none;background:var(--fill);border-radius:12px;font-size:16px}
+.num{font-feature-settings:"tnum";font-variant-numeric:tabular-nums}
+.phone{position:relative;width:100%;max-width:430px;height:var(--vh,100dvh);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+@media (min-width:600px){body{align-items:center}.phone{height:min(880px,96vh);border-radius:44px;border:10px solid #000}}
+header{padding:calc(12px + env(safe-area-inset-top)) 20px 4px;display:flex;align-items:baseline;font-size:13px;flex:none}
+.date{font-weight:500}
+.clock{margin-left:auto;color:var(--muted)}
+main{flex:1;overflow-y:auto;padding:0 20px 16px;scrollbar-width:none;position:relative}
+main::-webkit-scrollbar{display:none}
+main[hidden]{display:none}
+
+/* メモ画面：上の「前のメモから」 */
+.since{padding:10px 0 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+.lab{font-size:11px;color:var(--muted);letter-spacing:.12em}
+.since .big{font-size:40px;font-weight:300;letter-spacing:-.01em;line-height:1.1;margin-top:2px}
+.since .sub{font-size:12px;color:var(--muted);margin-top:2px}
+.opens{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.opens:empty{display:none}
+.oc{display:flex;align-items:center;gap:8px;background:var(--fill);border-radius:99px;padding:7px 8px 7px 13px;font-size:13px}
+.oc i{width:6px;height:6px;border-radius:50%;background:var(--c)}
+.oc .num{color:var(--muted);font-size:12px}
+.oc button{background:var(--ink);color:var(--inv);border-radius:99px;padding:4px 10px;font-size:12px;font-weight:500}
+
+/* メモの並び */
+.dayhead{display:flex;justify-content:space-between;align-items:center;margin:14px 0 4px}
+.dayhead button{font-size:12px;color:var(--muted);padding:6px 0}
+.m{display:grid;grid-template-columns:44px 1fr;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.mt{font-size:12px;color:var(--muted);padding-top:2px}
+.mx{font-size:16px;line-height:1.4;word-break:break-word}
+.mi{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);margin-top:4px}
+.mi i{width:6px;height:6px;border-radius:50%;background:var(--c);flex:none}
+.mi.warn{color:#d6a64f}
+.empty{color:var(--muted);font-size:13px;line-height:1.9;padding:22px 0}
+.empty b{color:var(--ink);font-weight:500}
+
+/* 書くところ */
+.composer{flex:none;border-top:1px solid var(--line);background:var(--bg);padding:8px 12px 8px}
+.qc{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.qc::-webkit-scrollbar{display:none}
+.qc button{flex:none;background:var(--fill);border-radius:99px;padding:8px 13px;font-size:13.5px;white-space:nowrap}
+.qc button.v{background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--ink)}
+.qc .sep{flex:none;width:1px;background:var(--line);margin:4px 2px}
+.crow{display:flex;gap:8px}
+.crow input{flex:1;min-width:0;padding:13px 14px}
+.crow .send{flex:none;background:var(--ink);color:var(--inv);border-radius:12px;padding:0 18px;font-weight:600;font-size:15px}
+.crow .send:disabled{opacity:.3}
+
+/* タブ */
+nav.tabs{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 12px calc(8px + env(safe-area-inset-bottom));padding:4px;border-radius:18px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--line)}
+nav.tabs button{height:46px;border-radius:14px;font-size:14px;font-weight:500;color:var(--muted)}
+nav.tabs button.cur{background:var(--tabon);color:var(--ink)}
+.phone.kb nav.tabs{display:none}
+.phone.kb .composer{padding-bottom:8px}
+.phone.day .composer{display:none}
+
+/* きょう */
+.tot{padding:12px 0 16px;border-bottom:1px solid var(--line)}
+.tot .row{display:flex;gap:24px;margin-top:6px}
+.tot .k{font-size:11px;color:var(--muted)}
+.tot .v{font-size:26px;font-weight:300}
+.tot .v.blank{color:#d6a64f}
+.strip{position:relative;height:16px;background:var(--fill);border-radius:5px;overflow:hidden;margin:14px 0 4px}
+.strip i{position:absolute;top:0;bottom:0;background:var(--c)}
+.sticks{position:relative;height:12px;font-size:9px;color:var(--muted)}
+.sticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.names{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;font-size:13px;margin-top:14px}
+.names span{display:flex;align-items:center;gap:7px;min-width:0}
+.names i{width:6px;height:6px;border-radius:50%;background:var(--c);flex:none}
+.names em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.names b{margin-left:auto;font-weight:400;color:var(--muted)}
+.sec{font-size:11px;color:var(--muted);letter-spacing:.12em;margin:22px 0 6px}
+.it{display:grid;grid-template-columns:96px 1fr auto;gap:10px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;cursor:pointer}
+.it .tm{font-size:12px;color:var(--muted)}
+.it .nm{display:flex;align-items:center;gap:7px;min-width:0}
+.it .nm i{width:6px;height:6px;border-radius:50%;background:var(--c);flex:none}
+.it .du{font-size:12px;color:var(--muted)}
+.it.gap{cursor:default}
+.it.gap .nm{color:#d6a64f;font-size:13px}
+.it.gap .du{color:#d6a64f}
+.it.pt .nm{color:var(--muted);font-size:13px}
+.sleepl{margin-top:12px;padding:11px 14px;border-radius:12px;background:var(--fill);font-size:13px;display:flex;gap:10px;align-items:baseline}
+.sleepl .r{margin-left:auto;color:var(--muted)}
+.foot{margin:30px 0 10px;display:flex;flex-direction:column;gap:8px}
+.foot button,.foot a{display:block;text-align:center;padding:13px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);font-size:13px;color:var(--muted);text-decoration:none}
+
+/* シート・トースト */
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);border-radius:20px 20px 0 0;padding:20px 20px calc(24px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .22s cubic-bezier(.2,.8,.2,1);z-index:6;box-shadow:0 -12px 40px rgba(0,0,0,.4);max-height:85%;overflow-y:auto}
+.sheet.show{transform:none}
+.sh{display:flex;justify-content:space-between;align-items:center}
+.sh h3{font-size:17px;font-weight:500}
+.sh button{font-size:13px;color:var(--muted);padding:8px 0 8px 12px}
+.field{margin-top:16px}
+.field>label{display:block;font-size:12px;color:var(--muted);margin-bottom:8px}
+.field input{width:100%;padding:12px 14px}
+.trow{display:flex;gap:6px;align-items:center}
+.trow input{flex:1;min-width:0;font-size:21px;font-weight:300;padding:10px}
+.trow button{flex:none;width:48px;padding:12px 0;border-radius:10px;background:var(--fill);font-size:12px}
+.note{font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.7}
+.acts{display:flex;justify-content:space-between;align-items:center;margin-top:22px}
+.btn{border-radius:12px;padding:12px 20px;font-size:15px;font-weight:500;background:var(--ink);color:var(--inv)}
+.btn.ghost{background:transparent;color:var(--red);padding-left:0}
+.red{color:var(--red)!important}
+.toast{position:absolute;left:50%;bottom:150px;transform:translate(-50%,8px);background:var(--ink);color:var(--inv);border-radius:99px;padding:8px 8px 8px 18px;display:flex;align-items:center;gap:8px;font-size:13px;white-space:nowrap;opacity:0;pointer-events:none;transition:.18s;z-index:7}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{font-weight:600;font-size:13px;padding:7px 10px;border-radius:99px;opacity:.75}
+.toast button.yes{background:var(--red);color:#fff;opacity:1}
+input[type=time]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.5}
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <header><span class="date" id="date"></span><span class="clock num" id="clock"></span></header>
+  <main id="v-memo"></main>
+  <main id="v-day" hidden></main>
+  <div class="composer">
+    <div class="qc" id="qc"></div>
+    <div class="crow"><input id="in" placeholder="例：歯磨きおわり" autocomplete="off" enterkeyhint="send"><button class="send" id="send" disabled>送る</button></div>
+  </div>
+  <nav class="tabs"><button data-tab="memo" class="cur">メモ</button><button data-tab="day">きょう</button></nav>
+  <div class="toast" id="toast"><span id="tmsg"></span><span id="tbtns"></span></div>
+  <div class="sheet" id="sheet"></div>
+</div>
+<script>
+/* =========================================================
+   きろく（メモ版）
+   記録＝書いて送るだけ（時刻は自動）。整理＝アプリが自動で時間に直す。
+   元のメモが正。読み取りは毎回メモから作り直すので、直せば全部直る。
+   ========================================================= */
+const $=id=>document.getElementById(id);
+const p2=n=>String(n).padStart(2,'0');
+const DAY_START_H=4, MIN=60000, H=3600000;
+const hm=ms=>{const d=new Date(ms);return `${d.getHours()}:${p2(d.getMinutes())}`};
+const hms=ms=>{ms=Math.max(0,ms);const s=Math.floor(ms/1000);return `${Math.floor(s/3600)}:${p2(Math.floor(s%3600/60))}:${p2(s%60)}`};
+const dur=ms=>{const m=Math.max(1,Math.round(ms/MIN));return m<60?`${m}分`:`${Math.floor(m/60)}時間${m%60?m%60+'分':''}`};
+const hmDur=ms=>{const m=Math.round(Math.max(0,ms)/MIN);return `${Math.floor(m/60)}:${p2(m%60)}`};
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// 1日は朝4時から次の朝4時まで
+const dayStart=ms=>{const d=new Date(ms-DAY_START_H*H);d.setHours(0,0,0,0);return d.getTime()};  // その日の0時
+const winOf=ds=>[ds+DAY_START_H*H,ds+(24+DAY_START_H)*H];
+
+/* ---------- 保存（このスマホの中だけ） ---------- */
+const KEY='kiroku-memo-v1';
+let db={memos:[],seq:1};
+try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&Array.isArray(o.memos))db=o}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+const nid=()=>db.seq++;
+
+/* ---------- 読み取り（AIなし・決まった言い方） ---------- */
+const WAKE=new Set(['起きた','起床','おはよう','目覚めた','起きる']);
+const SLEEP=new Set(['寝る','就寝','おやすみ','ねる','寝ます','布団に入った']);
+const POINTS=new Set(['トイレ','水','水飲み','薬','うんこ','おしっこ']);
+const ALIAS={'はみがき':'歯磨き','歯みがき':'歯磨き','歯磨':'歯磨き','ご飯':'ごはん','風呂':'お風呂','ユーチューブ':'YouTube','youtube':'YouTube','ようつべ':'YouTube','エックス':'X','x':'X','ツイッター':'X','ai':'AI','a4':'A4'};
+const END_RE=/(おわり|終わり|終わった|おわった|終了|おしまい|済み|済|すんだ|した|やった|できた|行ってきた|行った|いった|食べた|たべた|見た|みた|読んだ|話した|飲んだ|浴びた|入った|洗った|干した|畳んだ|たたんだ|乾かした|磨いた)$/;
+const START_RE=/(はじめ|始め|はじめる|始める|開始|スタート|する|やる|中)$/;
+const NOTE_RE=/^(※|メモ[:：]|#)/;
+function clockMs(h,m,base){let v=dayStart(base)+(+h)*H+(+(m||0))*MIN;if(+h<DAY_START_H)v+=24*H;return v}
+function parseMemo(m){
+  let s=m.x.normalize('NFKC').trim(),r={};
+  if(NOTE_RE.test(s))return {kind:'note'};
+  let g;
+  const cut=re=>{const mm=s.match(re);if(mm)s=(s.slice(0,mm.index)+' '+s.slice(mm.index+mm[0].length)).trim();return mm};
+  if(g=cut(/(\d{1,2})[:時](\d{1,2})?分?\s*(?:から|〜|~|-|ー|－)\s*(\d{1,2})[:時](\d{1,2})?分?(?:まで)?/)){r.s=clockMs(g[1],g[2],m.t);r.e=clockMs(g[3],g[4],m.t);r.range=true}
+  else{
+    if(g=cut(/(\d+)\s*(?:分|ふん|ぷん)前から/))r.s=m.t-g[1]*MIN;
+    else if(g=cut(/(\d+(?:\.\d+)?)\s*時間前から/))r.s=m.t-Math.round(g[1]*H);
+    else if(g=cut(/(\d{1,2})[:時](\d{1,2})?分?から/))r.s=clockMs(g[1],g[2],m.t);
+    if(g=cut(/(\d+)\s*(?:分|ふん|ぷん)前(?:まで|に)?/))r.e=m.t-g[1]*MIN;
+    else if(g=cut(/(\d{1,2})[:時](\d{1,2})?分?(?:まで|に)/))r.e=clockMs(g[1],g[2],m.t);
+    if(g=cut(/(\d+(?:\.\d+)?)\s*(分|ふん|ぷん|時間)(?:間|くらい|ぐらい|ほど)?/))r.dur=Math.round(g[1]*(g[2]==='時間'?H:MIN));
+  }
+  let start=false,end=false,mm;
+  if(mm=s.match(/^(いまから|今から)/)){start=true;s=s.slice(mm[0].length)}
+  s=s.replace(/[。、,.!！?？\s]+$/,'');
+  if(mm=s.match(END_RE)){end=true;s=s.slice(0,mm.index)}
+  else if(mm=s.match(START_RE)){if(s.length>mm[0].length){start=true;s=s.slice(0,mm.index)}}
+  s=s.replace(/^[\s、,を]+|[\s、,をはがにでと]+$/g,'').trim();
+  const al=ALIAS[s.toLowerCase()];if(al)s=al;
+  r.name=s;
+  if(!s)return {kind:'note'};
+  if(WAKE.has(s))return {kind:'wake',e:r.e};
+  if(SLEEP.has(s))return {kind:'sleep',s:r.s};
+  if(m.kind)r.kind=m.kind;
+  else if(r.range)r.kind='range';
+  else if(POINTS.has(s)&&r.s==null&&!r.dur)r.kind='point';
+  else if(start||(r.s!=null&&r.e==null&&!end&&!r.dur))r.kind='start';
+  else r.kind='end';
+  return r;
+}
+// メモの列 → 時間の区切り（毎回作り直す）
+function interpret(list,now){
+  const iv=[],pts=[],open={};let prev=null,sleep=null;
+  for(const m of list){
+    const p=parseMemo(m);m.p=p;m.iv=null;
+    if(p.kind==='note'){continue}
+    if(p.kind==='wake'){const t=p.e??m.t;if(sleep){const v={name:'睡眠',s:sleep.s,e:t,sleep:true,src:m};iv.push(v);m.iv=v;sleep.m.iv=v;sleep=null}
+      pts.push({name:'起床',t,src:m});prev=t;continue}
+    if(p.kind==='sleep'){const t=p.s??m.t;for(const k in open){const o=open[k];o.v.e=t;delete open[k]}sleep={s:t,m};prev=t;continue}
+    if(p.kind==='range'){const v={name:p.name,s:Math.min(p.s,p.e-MIN),e:p.e,src:m};iv.push(v);m.iv=v;prev=Math.max(prev??0,m.t);continue}
+    if(p.kind==='start'){const t=p.s??m.t;if(open[p.name])open[p.name].v.e=t;const v={name:p.name,s:t,e:null,src:m};iv.push(v);open[p.name]={v};m.iv=v;prev=m.t;continue}
+    if(p.kind==='point'){const t=p.e??m.t;const v={name:p.name,t,src:m};pts.push(v);m.iv=v;continue}  // 時刻だけのメモは「前のメモ」に数えない
+    // end：〇〇おわり／ただの〇〇
+    const e=p.e??m.t;let s,guess=false;
+    if(open[p.name]){const v=open[p.name].v;v.e=e;delete open[p.name];m.iv=v;prev=m.t;continue}
+    if(p.s!=null)s=p.s;else if(p.dur)s=e-p.dur;else{s=prev??e-5*MIN;guess=true}
+    if(s>=e)s=e-MIN;
+    const v={name:p.name,s,e,src:m,guess,long:guess&&e-s>90*MIN};iv.push(v);m.iv=v;prev=m.t;
+  }
+  if(sleep){const v={name:'睡眠',s:sleep.s,e:null,sleep:true,src:sleep.m};iv.push(v);sleep.m.iv=v}
+  return {iv,pts,open:Object.values(open).map(o=>o.v),prev};
+}
+const colorOf=name=>{let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))%360;return `hsl(${h} 32% 62%)`};
+
+/* ---------- 状態 ---------- */
+let view='memo',dayOff=0,snap=null;
+const now=()=>Date.now();
+const curDs=()=>dayStart(now())-dayOff*24*H;
+function dayData(){
+  const ds=curDs(),[w0,w1]=winOf(ds),t=now();
+  const list=db.memos.filter(m=>m.t>=w0-24*H&&m.t<w1).sort((a,b)=>a.t-b.t);
+  const R=interpret(list,t);
+  return {ds,w0,w1,t,list:list.filter(m=>m.t>=w0),R};
+}
+
+/* ---------- メモ画面 ---------- */
+function describe(m,t){
+  const p=m.p||{},v=m.iv;
+  if(p.kind==='note')return `<div class="mi">メモだけ（時間には数えない）</div>`;
+  if(p.kind==='wake')return `<div class="mi" style="--c:${colorOf('睡眠')}"><i></i>起床${v&&v.sleep?`　睡眠 ${hm(v.s)}–${hm(v.e)}・${dur(v.e-v.s)}`:''}</div>`;
+  if(p.kind==='sleep')return `<div class="mi" style="--c:${colorOf('睡眠')}"><i></i>就寝${v&&v.e?`　→ ${hm(v.e)} 起床`:'（起床まで）'}</div>`;
+  if(!v)return '';
+  const c=colorOf(v.name);
+  if(v.t!=null)return `<div class="mi" style="--c:${c}"><i></i>${esc(v.name)}　${hm(v.t)}（時刻）</div>`;
+  if(v.e==null)return `<div class="mi" style="--c:${c}"><i></i>${esc(v.name)}　${hm(v.s)}から 記録中・${hms(t-v.s)}</div>`;
+  if(v.src!==m)return `<div class="mi" style="--c:${c}"><i></i>${esc(v.name)}　${hm(v.s)}–${hm(v.e)}・${dur(v.e-v.s)}</div>`;
+  return `<div class="mi ${v.long?'warn':''}" style="--c:${c}"><i></i>${esc(v.name)}　${hm(v.s)}–${hm(v.e)}・${dur(v.e-v.s)}${v.guess?'（前のメモから）':''}${v.long?'　長すぎる？押して直せる':''}</div>`;
+}
+function renderMemo(){
+  const D=dayData(),{t,list,R}=D,v=$('v-memo'),atBottom=v.scrollHeight-v.scrollTop-v.clientHeight<40;
+  const last=db.memos.length?Math.max(...db.memos.map(m=>m.t)):null;
+  let h=`<section class="since"><div class="lab">前のメモから</div><div class="big num" id="sinceBig">${last?hms(t-last):'—'}</div>
+    <div class="sub">${!last?'書いて送ると、時刻つきで残る':dayOff===0&&R.open.length?`${R.open.map(o=>esc(o.name)).join('・')}を記録中`:`${hm(last)} のメモから、まだ何にも数えていない時間`}</div>
+    <div class="opens">${dayOff===0?R.open.map(o=>`<span class="oc" style="--c:${colorOf(o.name)}"><i></i>${esc(o.name)}<span class="num" data-since="${o.s}">${hms(t-o.s)}</span><button data-endopen="${esc(o.name)}">おわり</button></span>`).join(''):''}</div></section>`;
+  h+=`<div class="dayhead"><span class="lab">${dayOff===0?'きょうのメモ':dayLabel(D.ds)}</span><span>${dayOff>0?`<button data-doff="-1">次の日 ›</button>`:''}<button data-doff="1">‹ 前の日</button></span></div>`;
+  if(!list.length)h+=`<div class="empty">まだメモがない。<br>下に <b>「起きた」</b> <b>「歯磨きおわり」</b> <b>「AIはじめ」</b> のように書いて送る。<br>「〇〇おわり」は前のメモから今まで、「〇〇はじめ」は今から始まり、「トイレ」はその時刻として数える。<br>「散歩 10分前から」「読書 7:10-7:40」「YouTube 20分」も分かる。<br>時間に数えないメモは「※」から書く。</div>`;
+  h+=list.map(m=>`<div class="m" data-mid="${m.id}"><span class="mt num">${hm(m.t)}</span><div><div class="mx">${esc(m.x)}</div>${describe(m,t)}</div></div>`).join('');
+  v.innerHTML=h;if(atBottom||v.dataset.first!=='1'){v.scrollTop=v.scrollHeight;v.dataset.first='1'}
+}
+const dayLabel=ds=>{const d=new Date(ds);return `${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`};
+
+/* ---------- 書くところ ---------- */
+const DEFAULTS=['起きた','歯磨き','ごはん','AI','YouTube','X','トイレ','散歩','読書','寝る'];
+function quickNames(){
+  const cnt={},rec={},t=now();
+  for(const m of db.memos){const p=parseMemo(m);if(!p.name||p.kind==='note')continue;const n=p.kind==='wake'?'起きた':p.kind==='sleep'?'寝る':p.name;cnt[n]=(cnt[n]||0)+1;rec[n]=Math.max(rec[n]||0,m.t)}
+  const ns=Object.keys(cnt).sort((a,b)=>(cnt[b]+(t-rec[b]<3*H?3:0))-(cnt[a]+(t-rec[a]<3*H?3:0)));
+  for(const d of DEFAULTS)if(!ns.includes(d))ns.push(d);
+  return ns.slice(0,14);
+}
+function renderQC(){
+  const v=$('in').value.trim();
+  const verbs=['おわり','はじめ'].map(w=>`<button class="v" data-verb="${w}">${w}</button>`).join('');
+  $('qc').innerHTML=(v?verbs+'<span class="sep"></span>':'')+quickNames().map(n=>`<button data-qn="${esc(n)}">${esc(n)}</button>`).join('')+(v?'':'<span class="sep"></span>'+verbs);
+  $('send').disabled=!v;
+}
+function send(text,at){
+  text=(text||'').trim();if(!text)return;
+  snap=JSON.stringify(db);
+  const m={id:nid(),t:at??now(),x:text};db.memos.push(m);save();
+  $('in').value='';renderQC();dayOff=0;render();
+  const D=dayData(),mm=D.list.find(x=>x.id===m.id);
+  const v=mm&&mm.iv;toast(v?(v.t!=null?`${v.name}　${hm(v.t)}`:v.e==null?`${v.name}　記録中`:`${v.name}　${hm(v.s)}–${hm(v.e)}`):'メモした');
+}
+$('in').addEventListener('input',renderQC);
+$('in').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();send($('in').value);$('in').blur()}});
+$('send').onclick=()=>{send($('in').value);$('in').blur()};
+$('qc').addEventListener('click',e=>{
+  const q=e.target.closest('[data-qn]'),vb=e.target.closest('[data-verb]'),i=$('in');
+  if(q){i.value=q.dataset.qn;renderQC();return}
+  if(vb){i.value=(i.value.trim()+vb.dataset.verb);renderQC();return}
+});
+$('qc').addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault()});  // 押してもキーボードを閉じない
+$('in').addEventListener('focus',()=>$('phone').classList.add('kb'));
+$('in').addEventListener('blur',()=>setTimeout(()=>$('phone').classList.remove('kb'),80));
+
+/* ---------- きょう ---------- */
+function renderDay(){
+  const D=dayData(),{t,w0,w1,R}=D,end=Math.min(t,w1);
+  const iv=R.iv.filter(v=>!v.sleep&&(v.e??t)>w0&&v.s<w1).map(v=>({...v,s:Math.max(v.s,w0),e:Math.min(v.e??t,w1),live:v.e==null}));
+  const pts=R.pts.filter(p=>p.t>=w0&&p.t<w1);
+  const sl=R.iv.filter(v=>v.sleep&&v.e&&v.e>=w0&&v.e<w1).pop();
+  const startT=sl?sl.e:(D.list[0]?D.list[0].t:null);
+  // 合計（名前ごと）
+  const tot={};for(const v of iv)tot[v.name]=(tot[v.name]||0)+(v.e-v.s);
+  const ks=Object.keys(tot).sort((a,b)=>tot[b]-tot[a]);
+  // 空白（記録のない時間）
+  const segs=iv.map(v=>[v.s,v.e]).sort((a,b)=>a[0]-b[0]),cover=[];
+  for(const g of segs){const l=cover[cover.length-1];if(l&&g[0]<=l[1])l[1]=Math.max(l[1],g[1]);else cover.push([...g])}
+  const gaps=[];if(startT){let c=startT;for(const [a,b] of cover){if(b<=c)continue;if(a>c&&a-c>=5*MIN)gaps.push([c,Math.min(a,end)]);c=Math.max(c,b)}if(end-c>=5*MIN)gaps.push([c,end])}
+  const gapSum=gaps.reduce((s,[a,b])=>s+(b-a),0),recSum=cover.reduce((s,[a,b])=>s+(Math.min(b,end)-a),0);
+  let h=`<div class="dayhead"><span class="lab">${dayOff===0?'きょう':dayLabel(D.ds)}</span><span>${dayOff>0?`<button data-doff="-1">次の日 ›</button>`:''}<button data-doff="1">‹ 前の日</button></span></div>`;
+  h+=`<div class="tot"><div class="row"><div><div class="k">記録した時間</div><div class="v num">${hmDur(recSum)}</div></div><div><div class="k">記録のない時間</div><div class="v blank num">${hmDur(gapSum)}</div></div></div>`;
+  if(sl)h+=`<div class="sleepl"><span class="lab">睡眠</span><span class="num">${hm(sl.s)} → ${hm(sl.e)}</span><span class="r num">${dur(sl.e-sl.s)}</span></div>`;
+  const a0=startT||w0,a1=Math.max(end,a0+H),pc=x=>(x-a0)/(a1-a0)*100;
+  h+=`<div class="strip">${iv.map(v=>`<i style="left:${pc(v.s)}%;width:${Math.max(.6,pc(v.e)-pc(v.s))}%;--c:${colorOf(v.name)}"></i>`).join('')}</div>
+    <div class="sticks"><span style="left:0;transform:none">${hm(a0)}</span><span style="left:100%;transform:translateX(-100%)">${hm(a1)}</span></div>`;
+  h+=`<div class="names">${ks.map(k=>`<span style="--c:${colorOf(k)}"><i></i><em>${esc(k)}</em><b class="num">${hmDur(tot[k])}</b></span>`).join('')||'<span class="note" style="margin:0">まだない</span>'}</div></div>`;
+  // 時間の流れ（空白も出す）
+  const rows=[...iv.map(v=>({k:'iv',s:v.s,v})),...pts.map(p=>({k:'pt',s:p.t,p})),...gaps.map(g=>({k:'gap',s:g[0],g}))].sort((a,b)=>a.s-b.s||({pt:0,iv:1,gap:2}[a.k]-{pt:0,iv:1,gap:2}[b.k]));
+  h+=`<div class="sec">時間の流れ</div>`+(rows.map(r=>r.k==='iv'?`<div class="it" data-mid="${r.v.src.id}" style="--c:${colorOf(r.v.name)}"><span class="tm num">${hm(r.v.s)}–${r.v.live?'いま':hm(r.v.e)}</span><span class="nm"><i></i>${esc(r.v.name)}</span><span class="du num">${dur(r.v.e-r.v.s)}</span></div>`
+    :r.k==='pt'?`<div class="it pt" data-mid="${r.p.src.id}" style="--c:${colorOf(r.p.name)}"><span class="tm num">${hm(r.p.t)}</span><span class="nm"><i></i>${esc(r.p.name)}</span><span class="du"></span></div>`
+    :`<div class="it gap"><span class="tm num">${hm(r.g[0])}–${hm(r.g[1])}</span><span class="nm">記録なし</span><span class="du num">${dur(r.g[1]-r.g[0])}</span></div>`).join('')||'<div class="empty">まだ記録がない</div>');
+  const old=localStorage.getItem('kiroku-v1');
+  h+=`<div class="foot">${old&&!db.imported?'<button data-import>ボタン版の記録を取り込む</button>':''}<button data-export>メモを書き出す（バックアップ）</button><a href="../">ボタン版を開く</a></div>`;
+  $('v-day').innerHTML=h;
+}
+
+/* ---------- メモを直す ---------- */
+const tv=ms=>{const d=new Date(ms);return `${p2(d.getHours())}:${p2(d.getMinutes())}`};
+function openEdit(m){
+  const s=$('sheet');
+  s.innerHTML=`<div class="sh"><h3>メモを直す</h3><button data-close>閉じる</button></div>
+    <div class="field"><label>書いたこと</label><input id="ex" value="${esc(m.x)}" autocomplete="off"></div>
+    <div class="field"><label>送った時刻</label><div class="trow"><input type="time" id="et" value="${tv(m.t)}"><button data-adj="-5">−5分</button><button data-adj="-1">−1分</button><button data-adj="1">+1分</button><button data-adj="5">+5分</button></div></div>
+    <p class="note">「〇〇おわり」は前のメモから送った時刻まで。時刻を直すと前後のつながりも作り直される。</p>
+    <div class="acts"><button class="btn ghost" data-del>このメモを消す</button><button class="btn" data-ok>保存</button></div>`;
+  s.classList.add('show');
+  s.onclick=e=>{
+    if(e.target.closest('[data-close]')){s.classList.remove('show');return}
+    const a=e.target.closest('[data-adj]');if(a){const el=$('et'),[hh,mi]=el.value.split(':').map(Number),v=((hh*60+mi+(+a.dataset.adj))%1440+1440)%1440;el.value=`${p2(Math.floor(v/60))}:${p2(v%60)}`;return}
+    const d=e.target.closest('[data-del]');if(d){if(!d.dataset.armed){d.dataset.armed=1;d.textContent='本当に消す？';d.classList.add('red');setTimeout(()=>{if(d.isConnected){delete d.dataset.armed;d.textContent='このメモを消す';d.classList.remove('red')}},3500);return}
+      snap=JSON.stringify(db);db.memos=db.memos.filter(x=>x!==m);save();s.classList.remove('show');render();toast('メモを消した');return}
+    if(e.target.closest('[data-ok]')){const x=$('ex').value.trim();if(!x)return;snap=JSON.stringify(db);m.x=x;
+      const v=$('et').value;if(v&&v!==tv(m.t)){const [hh,mi]=v.split(':');m.t=clockMs(hh,mi,m.t)}
+      save();s.classList.remove('show');render();toast('直した',false)}
+  };
+}
+
+/* ---------- 取り込み・書き出し ---------- */
+function importOld(){
+  try{const o=JSON.parse(localStorage.getItem('kiroku-v1'));const B=o.B||{};const nm=x=>x.ks?x.ks.map(k=>(B[k]||{}).n||k).join('／'):((B[x.k]||{}).n||x.k);
+    let n=0;snap=JSON.stringify(db);
+    for(const [key,day] of Object.entries(o.days||{})){const [y,mo,d]=key.split('-').map(Number);const base=new Date(y,mo-1,d).getTime();
+      for(const x of day.log||[]){if(!x.k)continue;const at=sec=>base+sec*1000;
+        if(x.k==='sleep'){db.memos.push({id:nid(),t:at(x.s),x:'寝る'});n++;continue}
+        if(x.k==='wake'){db.memos.push({id:nid(),t:at(x.s),x:'起きた'});n++;continue}
+        if(x.pt){db.memos.push({id:nid(),t:at(x.s),x:nm(x),kind:'point'});n++;continue}
+        if(x.e==null){db.memos.push({id:nid(),t:at(x.s),x:nm(x)+'はじめ'});n++;continue}
+        db.memos.push({id:nid(),t:at(x.e),x:`${nm(x)} ${hm(at(x.s))}-${hm(at(x.e))}`});n++}}
+    db.imported=true;save();render();toast(`${n}件を取り込んだ`);
+  }catch(e){toast('取り込めなかった',false)}
+}
+async function exportData(){
+  const json=JSON.stringify(db),f=new File([json],`kiroku-memo-${tv(now()).replace(':','')}.json`,{type:'application/json'});
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(json);toast('コピーした',false)}catch(e){toast('書き出せなかった',false)}
+}
+
+/* ---------- トースト（取り消しは2回確認） ---------- */
+let tt;
+function toast(msg,undoable=true){
+  const el=$('toast');$('tmsg').textContent=msg;$('tbtns').innerHTML=undoable&&snap?'<button data-t="ask">取り消す</button>':'';
+  el.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('show'),5000);
+}
+$('toast').onclick=e=>{const a=e.target.closest('[data-t]')?.dataset.t;
+  if(a==='ask'){$('tmsg').textContent='本当に取り消す？';$('tbtns').innerHTML='<button data-t="no">やめる</button><button data-t="yes" class="yes">取り消す</button>';clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('show'),6000)}
+  if(a==='no')$('toast').classList.remove('show');
+  if(a==='yes'&&snap){db=JSON.parse(snap);snap=null;save();render();toast('取り消した',false)}};
+
+/* ---------- 画面 ---------- */
+function render(){if(view==='memo')renderMemo();else renderDay()}
+function show(v){view=v;document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('cur',b.dataset.tab===v));
+  $('v-memo').hidden=v!=='memo';$('v-day').hidden=v!=='day';$('phone').classList.toggle('day',v==='day');$('v-memo').dataset.first='';render();if(v==='day')$('v-day').scrollTop=0}
+document.addEventListener('click',e=>{
+  if(e.composedPath().some(n=>n&&(n.id==='sheet'||n.id==='toast'||n.id==='qc')))return;
+  const tb=e.target.closest('[data-tab]');if(tb){show(tb.dataset.tab);return}
+  const eo=e.target.closest('[data-endopen]');if(eo){send(eo.dataset.endopen+'おわり');return}
+  const dz=e.target.closest('[data-doff]');if(dz){dayOff=Math.max(0,dayOff+(+dz.dataset.doff));$('v-memo').dataset.first='';render();return}
+  const mm=e.target.closest('[data-mid]');if(mm){const m=db.memos.find(x=>x.id===+mm.dataset.mid);if(m)openEdit(m);return}
+  if(e.target.closest('[data-import]')){importOld();return}
+  if(e.target.closest('[data-export]')){exportData();return}
+  if($('sheet').classList.contains('show'))$('sheet').classList.remove('show');
+});
+// キーボードが出ても書くところが隠れないように
+function fitVV(){const vv=window.visualViewport;if(!vv)return;document.documentElement.style.setProperty('--vh',vv.height+'px');window.scrollTo(0,0)}
+if(window.visualViewport){visualViewport.addEventListener('resize',fitVV);fitVV()}
+function tick(){
+  const t=now(),d=new Date(t-DAY_START_H*H);$('clock').textContent=hm(t)+':'+p2(new Date(t).getSeconds());
+  $('date').textContent=`${d.getMonth()+1}月${d.getDate()}日　${'日月火水木金土'[d.getDay()]}曜日`;
+  const last=db.memos.length?Math.max(...db.memos.map(m=>m.t)):null;const sb=$('sinceBig');if(sb&&last)sb.textContent=hms(t-last);
+  document.querySelectorAll('[data-since]').forEach(el=>el.textContent=hms(t-(+el.dataset.since)));
+}
+setInterval(tick,1000);setInterval(()=>{if(view==='day'&&!$('sheet').classList.contains('show'))renderDay()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+tick();renderQC();render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('../sw.js');
+</script>
+</body>
+</html>
