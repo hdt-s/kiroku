@@ -618,8 +618,8 @@ function openMemo(x){
 const tv=sec=>{const v=tod(sec);return `${p2(Math.floor(v/3600))}:${p2(Math.floor(v%3600/60))}`};
 const fromTv=(v,orig)=>{if(!v)return orig;if(orig!=null&&v===tv(orig))return orig;const [h,m]=v.split(':');return clockSec(h,m)};
 function openRecEdit(x){
-  const b=B[x.k];let d=x.d;
-  const draw=()=>{$('sheet').innerHTML=`<div class="sh"><h3>${b.n}</h3><button data-close>閉じる</button></div>
+  const b=x.ks?{n:nameOf(x)}:B[x.k];let d=x.d;
+  const draw=()=>{$('sheet').innerHTML=`<div class="sh"><h3>${esc(b.n)}</h3><button data-close>閉じる</button></div>
     <div class="field"><label>${x.pt?'時刻':'始め'}</label><div class="trow"><input type="time" id="ts" value="${tv(x.s)}"><button data-tadj="ts:-5">−5分</button><button data-tadj="ts:-1">−1分</button><button data-tadj="ts:1">+1分</button><button data-tadj="ts:5">+5分</button></div></div>
     ${x.pt?'':x.e==null?`<div class="field"><label>終わり</label><div class="trow"><span class="note" style="margin:0;flex:1">記録中</span><button data-tendnow>いまで終わる</button></div></div>`:
       `<div class="field"><label>終わり</label><div class="trow"><input type="time" id="te" value="${tv(x.e)}"><button data-tadj="te:-5">−5分</button><button data-tadj="te:-1">−1分</button><button data-tadj="te:1">+1分</button><button data-tadj="te:5">+5分</button></div></div>`}
@@ -645,6 +645,7 @@ function openRecEdit(x){
   };
 }
 /* ===== あとから記録（書く・選ぶ） ===== */
+const nameOf=x=>x.ks?x.ks.map(k=>(B[k]||{n:'？'}).n).join('・'):(B[x.k]||{n:'？'}).n;
 const runningOf=k=>running().find(x=>k==='meal'?MEALK.includes(x.k):x.k===k);
 const ALIAS={'ご飯':'meal','めし':'meal','風呂':'bath','シャワー':'bath','布団畳':'bed','ふとんたたみ':'bed','ユーチューブ':'yt','ようつべ':'yt','エックス':'x','ツイッター':'x','はみがき':'teeth','歯みがき':'teeth','歯磨':'teeth','走':'run','さんぽ':'walk','本':'book','皿洗':'dish','片付け':'tidy','かたづけ':'tidy','話':'chat','起き':'wake','寝た':'sleep','寝る':'sleep','トイレ':'toilet','といれ':'toilet'};
 function clockSec(h,m){let v=(+h)*3600+(+(m||0))*60;if(+h<DAY_START_H)v+=86400;return v}
@@ -674,14 +675,12 @@ function parseText(txt,t){
   return r;
 }
 function openRetro(){
-  const t=now(),f={ks:[],s:prevBoundary(t),e:t,live:false,mode:'seq'};
+  const t=now(),f={ks:[],s:prevBoundary(t),e:t,live:false};
   const allK=[...new Set([...G.home.flatMap(g=>g[1]),...G.out[0][1]])].filter(k=>B[k]&&!B[k].add&&k!=='out'&&k!=='home');
   const rel=[[300,'5分前'],[600,'10分前'],[900,'15分前'],[1800,'30分前'],[3600,'1時間前']];
   const one=()=>f.ks.length===1?f.ks[0]:null;
-  const layout=()=>{const n=f.ks.length,s0=Math.min(f.s,f.e-60*n),sp=f.e-s0;
-    return f.ks.map((k,i)=>f.mode==='seq'?{k,s:s0+Math.round(sp*i/n),e:s0+Math.round(sp*(i+1)/n)}:{k,s:s0,e:f.e})};
   const summary=()=>{const n=f.ks.length;if(!n)return '何をしたか選ぶ';
-    if(n>1)return `${n}件を ${hm(Math.min(f.s,f.e-60*n))}–${hm(f.e)} に記録`;
+    if(n>1)return `${n}つを ${hm(Math.min(f.s,f.e-60))}–${hm(f.e)} にまとめて記録`;
     const k=one(),nm=B[k].n,run=runningOf(k);
     if(B[k].pt)return `${nm}　${hm(f.e)}　を記録`;
     if(run&&!f.live)return `記録中の${B[run.k].n}を ${hm(f.e)} で終わる`;
@@ -693,8 +692,8 @@ function openRetro(){
     const startF=`<div class="field"><label>始め　<input type="time" class="tin" data-rst value="${tv(f.s)}"></label><div class="opts">${run&&!f.live&&!multi?`<button class="opt ${f.s===run.s?'sel':''}" data-rs="${run.s}">記録中のまま（${hm(run.s)}）</button>`:`<button class="opt ${f.s===pb?'sel':''}" data-rs="${pb}">直前の記録から（${hm(pb)}）</button>`}${rel.map(([v,l])=>`<button class="opt ${f.s===t-v?'sel':''}" data-rs="${t-v}">${l}</button>`).join('')}</div></div>`;
     const endF=`<div class="field"><label>終わり　${f.live&&!multi?'<span class="num">まだ続いている</span>':`<input type="time" class="tin" data-ret value="${tv(f.e)}">`}</label><div class="opts"><button class="opt ${(!f.live||multi)&&f.e===t?'sel':''}" data-re="${t}">いま終わった</button>${multi?'':`<button class="opt ${f.live?'sel':''}" data-rlive>まだ続いている</button>`}${rel.slice(0,3).map(([v,l])=>`<button class="opt ${(!f.live||multi)&&f.e===t-v?'sel':''}" data-re="${t-v}">${l}</button>`).join('')}</div></div>`;
     if(multi){
-      h+=startF+endF+`<div class="field"><label>並べ方</label><div class="seg" style="margin:0"><button data-rmode="seq" class="${f.mode==='seq'?'on':''}">順番に</button><button data-rmode="same" class="${f.mode==='same'?'on':''}">同じ時間に</button></div>
-        <div class="blist">${layout().map((p,i,a)=>`<div class="bl"><b class="ord">${i+1}</b><span>${B[p.k].n}</span><span class="num r">${B[p.k].pt?hm(p.s):`${hm(p.s)}–${hm(p.e)}`}</span>${f.mode==='seq'?`<button class="mv" data-mv="${i}:-1" ${i===0?'disabled':''}>↑</button><button class="mv" data-mv="${i}:1" ${i===a.length-1?'disabled':''}>↓</button>`:''}</div>`).join('')}</div></div>`;
+      h+=startF+endF+`<div class="field"><label>順番</label>
+        <div class="blist">${f.ks.map((k,i,a)=>`<div class="bl"><b class="ord">${i+1}</b><span>${B[k].n}</span><span class="r"></span><button class="mv" data-mv="${i}:-1" ${i===0?'disabled':''}>↑</button><button class="mv" data-mv="${i}:1" ${i===a.length-1?'disabled':''}>↓</button></div>`).join('')}</div></div>`;
     }else if(b&&b.pt){
       h+=`<div class="field"><label>時刻　<input type="time" class="tin" data-ret value="${tv(f.e)}"></label><div class="opts"><button class="opt ${f.e===t?'sel':''}" data-re="${t}">いま</button>${rel.map(([v,l])=>`<button class="opt ${f.e===t-v?'sel':''}" data-re="${t-v}">${l}</button>`).join('')}</div></div>`;
     }else h+=startF+endF;
@@ -713,7 +712,6 @@ function openRetro(){
     if(e.target.closest('[data-close]')){closeSheet();return}
     const rk=e.target.closest('[data-rk]');if(rk){const k=rk.dataset.rk,i=f.ks.indexOf(k);if(i>=0)f.ks.splice(i,1);else f.ks.push(k);
       if(f.ks.length===1)single();else if(f.ks.length>1)f.live=false;draw();return}
-    const rm=e.target.closest('[data-rmode]');if(rm){f.mode=rm.dataset.rmode;draw();return}
     const mv=e.target.closest('[data-mv]');if(mv){const [i,d]=mv.dataset.mv.split(':').map(Number),j=i+d;if(j>=0&&j<f.ks.length){[f.ks[i],f.ks[j]]=[f.ks[j],f.ks[i]];buzz(5);draw()}return}
     const rs=e.target.closest('[data-rs]');if(rs){f.s=+rs.dataset.rs;draw();return}
     const re=e.target.closest('[data-re]');if(re){f.e=+re.dataset.re;f.live=false;draw();return}
@@ -721,8 +719,8 @@ function openRetro(){
     if(e.target.closest('[data-rok]')){
       const n=f.ks.length;if(!n)return;
       const mealK=s0=>{const h=tod(s0)/3600;return h<10.5?'asa':h<15?'hiru':h<17?'snack':'yoru'};
-      if(n>1){save();for(const p of layout()){const k=p.k==='meal'?mealK(p.s):p.k;log.push(B[k].pt?{id:nid(),k,s:p.s,pt:1}:{id:nid(),k,s:p.s,e:p.e})}
-        closeSheet();renderAll();toast(`${n}件を記録した`);return}
+      if(n>1){save();const s0=Math.min(f.s,f.e-60),ks=f.ks.map(k=>k==='meal'?mealK(s0):k);
+        log.push({id:nid(),k:ks[0],ks,s:s0,e:f.e});closeSheet();renderAll();toast(`${n}つをまとめて記録した`);return}
       save();const k0=one(),run=runningOf(k0),k=k0==='meal'?mealK(f.s):k0;
       const msg=summary().replace(/を記録$|を記録中にする$|で終わる$/,'').trim();
       if(B[k].pt)log.push({id:nid(),k,s:f.e,pt:1});
@@ -942,11 +940,12 @@ const durTxt=s=>{s=Math.round(s/60);return s<60?`${s}分`:`${Math.floor(s/60)}�
 function scrollToSec(sec){const v=$('v-day'),d=$('day');if(d)v.scrollTop=d.offsetTop+(sec-DS)*PPS-v.clientHeight*0.35}
 const Y=sec=>(sec-DS)*PPS;
 function totalsBox(){
-  const t=now(),At={};for(const x of log)if(!x.pt&&x.k&&x.k!=='sleep')At[x.k]=(At[x.k]||0)+((x.e??t)-x.s);
+  const t=now(),At={},Nm={},Cl={};
+  for(const x of log)if(!x.pt&&x.k&&x.k!=='sleep'){const key=x.ks?'g:'+x.ks.join(','):x.k;At[key]=(At[key]||0)+((x.e??t)-x.s);Nm[key]=nameOf(x);Cl[key]=CAT[(B[x.k]||{c:'misc'}).c]}
   const ks=Object.keys(At).sort((a,b)=>At[b]-At[a]),sum=ks.reduce((s,k)=>s+At[k],0);
   return `<div class="tot2"><div class="t2h"><span class="lab">記録した時間（睡眠のぞく）</span><b class="num">${hm(sum)}</b></div>
-    <div class="stack">${ks.map(k=>`<i style="flex:${At[k]};background:${CAT[B[k].c]}"></i>`).join('')}</div>
-    <div class="t2l">${ks.slice(0,8).map(k=>`<span><i style="background:${CAT[B[k].c]}"></i>${B[k].n}<b class="num">${hm(At[k])}</b></span>`).join('')}</div></div>`;
+    <div class="stack">${ks.map(k=>`<i style="flex:${At[k]};background:${Cl[k]}"></i>`).join('')}</div>
+    <div class="t2l">${ks.slice(0,8).map(k=>`<span><i style="background:${Cl[k]}"></i>${esc(Nm[k])}<b class="num">${hm(At[k])}</b></span>`).join('')}</div></div>`;
 }
 function planBand(p){
   const b=B[p.k],hgt=Math.max((p.e-p.s)*PPS,16);
@@ -956,7 +955,7 @@ function blk(x,lane,lanes){
   const b=B[x.k]||{n:'？',c:'misc'},t=now(),e=x.e??t,hgt=Math.max((e-x.s)*PPS,18);
   const on=sel&&sel.col==='act'&&sel.id===x.id;
   return `<div class="blk act ${x.e==null?'live':''} ${on?'sel':''}" data-kind="act" data-id="${x.id}" style="top:${Y(x.s)}px;height:${hgt}px;left:calc((100% - ${gut()}px) * ${lane/lanes});width:calc((100% - ${gut()}px) / ${lanes} - 3px);--c:${CAT[b.c]}">
-    <span class="bn">${b.n}${x.d?`<span class="bd">${x.d}</span>`:''}</span>${hgt>32?`<span class="bt">${hm(x.s)}–${x.e==null?'いま':hm(e)}</span>`:''}${x.memo&&hgt>46?`<span class="bt">${esc(x.memo)}</span>`:''}
+    <span class="bn">${esc(nameOf(x))}${x.d?`<span class="bd">${x.d}</span>`:''}</span>${hgt>32?`<span class="bt">${hm(x.s)}–${x.e==null?'いま':hm(e)}</span>`:''}${x.memo&&hgt>46?`<span class="bt">${esc(x.memo)}</span>`:''}
     ${on?`<i class="hdl top" data-h="s"></i>${x.e!=null?'<i class="hdl bot" data-h="e"></i>':''}`:''}</div>`;
 }
 function actHtml(){
@@ -1070,7 +1069,7 @@ function matchPlans(day){
   const acts=day===0?log.filter(x=>x.k):[],used=new Set();
   return pl.map(p=>{
     const pt=p.e<=p.s;
-    const m=acts.filter(a=>!used.has(a.id)&&a.k===p.k&&(pt?Math.abs(a.s-p.s)<=7200:(!a.pt&&a.s<p.e+3600&&(a.e??t)>p.s-3600))).sort((a,b)=>a.s-b.s);
+    const m=acts.filter(a=>!used.has(a.id)&&(a.k===p.k||(a.ks&&a.ks.includes(p.k)))&&(pt?Math.abs(a.s-p.s)<=7200:(!a.pt&&a.s<p.e+3600&&(a.e??t)>p.s-3600))).sort((a,b)=>a.s-b.s);
     m.forEach(a=>used.add(a.id));
     const st=pt?(m.length?'done':(day>0||p.s>t)?'todo':'skip'):m.some(a=>a.e==null)?'live':m.length?'done':(day>0||p.s>t)?'todo':p.e>t?'late':'skip';
     return {p,m,st};
