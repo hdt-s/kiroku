@@ -258,15 +258,15 @@ function interpret(list,now){
     if(p.kind==='wake'){const t=p.e??m.t;if(sleep){const v={name:'睡眠',s:sleep.s,e:t,sleep:true,src:m};iv.push(v);m.iv=v;sleep.m.iv=v;sleep=null}
       pts.push({name:'起床',t,src:m});prev=t;continue}
     if(p.kind==='sleep'){const t=p.s??m.t;for(const k in open){const o=open[k];o.v.e=t;delete open[k]}sleep={s:t,m};prev=t;continue}
-    if(p.kind==='range'){const v={name:p.name,s:Math.min(p.s,p.e-MIN),e:p.e,src:m};iv.push(v);m.iv=v;prev=Math.max(prev??0,m.t);continue}
-    if(p.kind==='start'){const t=p.s??m.t;if(open[p.name])open[p.name].v.e=t;const v={name:p.name,s:t,e:null,src:m};iv.push(v);open[p.name]={v};m.iv=v;prev=m.t;continue}
+    if(p.kind==='range'){const v={name:p.name,s:Math.min(p.s,p.e-MIN),e:p.e,src:m};iv.push(v);m.iv=v;prev=Math.max(prev??0,p.e);continue}  // 後から書いた範囲は、範囲の終わりが区切り
+    if(p.kind==='start'){const t=p.s??m.t;if(open[p.name])open[p.name].v.e=t;const v={name:p.name,s:t,e:null,src:m};iv.push(v);open[p.name]={v};m.iv=v;prev=Math.max(prev??0,t);continue}
     if(p.kind==='point'){const t=p.e??m.t;const v={name:p.name,t,src:m};pts.push(v);m.iv=v;continue}  // 時刻だけのメモは「前のメモ」に数えない
     // end：〇〇おわり／ただの〇〇
     const e=p.e??m.t;let s,guess=false;
-    if(open[p.name]){const v=open[p.name].v;v.e=e;delete open[p.name];m.iv=v;prev=m.t;continue}
+    if(open[p.name]){const v=open[p.name].v;v.e=e;delete open[p.name];m.iv=v;prev=Math.max(prev??0,e);continue}
     if(p.s!=null)s=p.s;else if(p.dur)s=e-p.dur;else{s=prev??e-5*MIN;guess=true}
     if(s>=e)s=e-MIN;
-    const v={name:p.name,s,e,src:m,guess,long:guess&&e-s>90*MIN};iv.push(v);m.iv=v;prev=m.t;
+    const v={name:p.name,s,e,src:m,guess,long:guess&&e-s>90*MIN};iv.push(v);m.iv=v;prev=Math.max(prev??0,e);
   }
   if(sleep){const v={name:'睡眠',s:sleep.s,e:null,sleep:true,src:sleep.m};iv.push(v);sleep.m.iv=v}
   return {iv,pts,open:Object.values(open).map(o=>o.v),prev};
@@ -300,13 +300,19 @@ function describe(m,t){
 }
 function renderMemo(){
   const D=dayData(),{t,list,R}=D,v=$('v-memo'),atBottom=v.scrollHeight-v.scrollTop-v.clientHeight<40;
-  const last=db.memos.length?Math.max(...db.memos.map(m=>m.t)):null;
-  let h=`<section class="since"><div class="lab">前のメモから</div><div class="big num" id="sinceBig">${last?hms(t-last):'—'}</div>
-    <div class="sub">${!last?'書いて送ると、時刻つきで残る':dayOff===0&&R.open.length?`${R.open.map(o=>esc(o.name)).join('・')}を記録中`:`${hm(last)} のメモから、まだ何にも数えていない時間`}</div>
+  // 記録が途切れた時刻＝最後に記録された時刻（送った時刻ではなく、記録の中身の時刻）
+  const ends=[...R.iv.filter(v=>v.e!=null).map(v=>v.e),...R.pts.map(p=>p.t)];
+  const last=ends.length?Math.max(...ends):(db.memos.length?Math.max(...db.memos.map(m=>m.t)):null);
+  const live=dayOff===0?R.iv.filter(v=>v.e==null):[],lv=live.length?live.reduce((a,b)=>a.s>b.s?a:b):null;
+  const from=lv?lv.s:last;
+  let h=`<section class="since"><div class="lab">${lv?'記録中':'記録が途切れてから'}</div><div class="big num" id="sinceBig" data-from="${from||''}">${from?hms(t-from):'—'}</div>
+    <div class="sub">${!from?'書いて送ると、時刻つきで残る':lv?`${live.map(o=>esc(o.name)).join('・')}を記録中`:`${hm(last)} から、まだ何にも数えていない時間`}</div>
     <div class="opens">${dayOff===0?R.open.map(o=>`<span class="oc" style="--c:${colorOf(o.name)}"><i></i>${esc(o.name)}<span class="num" data-since="${o.s}">${hms(t-o.s)}</span><button data-endopen="${esc(o.name)}">おわり</button></span>`).join(''):''}</div></section>`;
   h+=`<div class="dayhead"><span class="lab">${dayOff===0?'きょうのメモ':dayLabel(D.ds)}</span><span>${dayOff>0?`<button data-doff="-1">次の日 ›</button>`:''}<button data-doff="1">‹ 前の日</button></span></div>`;
   if(!list.length)h+=`<div class="empty">まだメモがない。<br>下に <b>「起きた」</b> <b>「歯磨きおわり」</b> <b>「AIはじめ」</b> のように書いて送る。<br>「〇〇おわり」は前のメモから今まで、「〇〇はじめ」は今から始まり、「トイレ」はその時刻として数える。<br>「散歩 10分前から」「読書 7:10-7:40」「YouTube 20分」も分かる。<br>時間に数えないメモは「※」から書く。</div>`;
-  h+=list.map(m=>`<div class="m" data-mid="${m.id}"><span class="mt num">${hm(m.t)}</span><div><div class="mx">${esc(m.x)}</div>${describe(m,t)}</div></div>`).join('');
+  const evT=m=>{const v=m.iv;return v&&v.src===m?(v.t??v.s):m.t};
+  const lateOf=m=>{const v=m.iv;const ref=v&&v.src===m?(v.e??v.t??m.t):m.t;return m.t-ref>10*MIN};
+  h+=[...list].sort((a,b)=>evT(a)-evT(b)||a.t-b.t).map(m=>`<div class="m" data-mid="${m.id}"><span class="mt num">${hm(evT(m))}</span><div><div class="mx">${esc(m.x)}</div>${describe(m,t)}${lateOf(m)?`<div class="mi">${hm(m.t)}に記入</div>`:''}</div></div>`).join('');
   v.innerHTML=h;if(atBottom||v.dataset.first!=='1'){v.scrollTop=v.scrollHeight;v.dataset.first='1'}
 }
 const dayLabel=ds=>{const d=new Date(ds);return `${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`};
@@ -453,7 +459,7 @@ if(window.visualViewport){visualViewport.addEventListener('resize',fitVV);fitVV(
 function tick(){
   const t=now(),d=new Date(t-DAY_START_H*H);$('clock').textContent=hm(t)+':'+p2(new Date(t).getSeconds());
   $('date').textContent=`${d.getMonth()+1}月${d.getDate()}日　${'日月火水木金土'[d.getDay()]}曜日`;
-  const last=db.memos.length?Math.max(...db.memos.map(m=>m.t)):null;const sb=$('sinceBig');if(sb&&last)sb.textContent=hms(t-last);
+  const sb=$('sinceBig');if(sb&&sb.dataset.from)sb.textContent=hms(t-(+sb.dataset.from));
   document.querySelectorAll('[data-since]').forEach(el=>el.textContent=hms(t-(+el.dataset.since)));
 }
 setInterval(tick,1000);setInterval(()=>{if(view==='day'&&!$('sheet').classList.contains('show'))renderDay()},30000);
