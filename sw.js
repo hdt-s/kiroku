@@ -1,6 +1,6 @@
 // 画面（HTML）は電波があれば最新を先に取りに行く（3秒で取れなければ手元の版）。
 // それ以外（アイコン・文字の形）は手元の版をすぐ出して裏で更新する。
-const C='kiroku-v18';
+const C='kiroku-v19';
 const CORE=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./apple-touch-icon.png','./memo/','./memo/index.html','./memo/manifest.webmanifest'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE)).catch(()=>{}));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
