@@ -242,9 +242,24 @@ const END_RE=/(おわり|終わり|終わった|おわった|終了|おしまい
 const START_RE=/(はじめ|始め|はじめる|始める|開始|スタート|する|やる|中)$/;
 const NOTE_RE=/^(※|メモ[:：]|#)/;
 function minOfHour(t,mm){const d=new Date(t);d.setMinutes(+mm,0,0);if(d.getTime()>t+MIN)d.setHours(d.getHours()-1);return d.getTime()}
-function clockMs(h,m,base){let v=dayStart(base)+(+h)*H+(+(m||0))*MIN;if(+h<DAY_START_H)v+=24*H;return v}
+function clockMs(h,m,base){
+  // 「4時」は 4:00 と 16:00 のどちらか。書いた時刻に一番近い「過ぎた方」を選ぶ（少し先まではよい）
+  const D=dayStart(base),hh=+h,mi=+(m||0);
+  const c=[0,12,24].map(o=>D+(hh+o)*H+mi*MIN).filter(x=>x<=base+H);
+  if(c.length)return Math.max(...c);
+  let v=D+hh*H+mi*MIN;if(hh<DAY_START_H)v+=24*H;return v}
+// 音声入力の聞き間違い・ひらがなの時刻を直してから読む
+const KANA_H=[['じゅういちじ',11],['じゅうにじ',12],['じゅうじ',10],['いちじ',1],['にじ',2],['さんじ',3],['よじ',4],['ごじ',5],['ろくじ',6],['しちじ',7],['ななじ',7],['はちじ',8],['くじ',9]];
+function voiceFix(x){
+  x=x.normalize('NFKC');
+  x=x.replace(/よし\s*[、,]?\s*(待て|まて|待って|まって)/g,'4時まで');
+  for(const [k,v] of KANA_H)x=x.split(k).join(v+'時');
+  x=x.replace(/(\d{1,2})\s*じ(?![ゃゅょ])/g,'$1時');
+  x=x.replace(/(\d{1,2}(?:[:.]\d{2}|時(?:\d{1,2}分)?))\s*[、,]?\s*(待て|まて|待って|まって)/g,'$1まで');
+  return x;
+}
 function parseMemo(m){
-  let s=m.x.normalize('NFKC').trim(),r={};if(m.para)r.para=true;
+  let s=voiceFix(m.x).trim(),r={};if(m.para)r.para=true;
   if(NOTE_RE.test(s))return {kind:'note'};
   let g;
   const cut=re=>{const mm=s.match(re);if(mm)s=(s.slice(0,mm.index)+' '+s.slice(mm.index+mm[0].length)).trim();return mm};
@@ -252,7 +267,7 @@ function parseMemo(m){
   if(g=cut(/(?<![\d:.時])(\d{1,2})分から/))r.s=minOfHour(m.t,g[1]);  // 「18分から」＝今の時の18分（先なら前の時）
   if(g=cut(/(?<![\d:.時])(\d{1,2})分(?:まで|に(?:終|おわ))/)){r.e=minOfHour(m.t,g[1])}
   if(r.s!=null&&r.e!=null){}
-  else if(g=cut(/(\d{1,2})[:時.](\d{1,2})?分?\s*(?:から|〜|~|-|ー|－)\s*(\d{1,2})[:時.](\d{1,2})?分?(?:まで)?/)){r.s=clockMs(g[1],g[2],m.t);r.e=clockMs(g[3],g[4],m.t);r.range=true}
+  else if(g=cut(/(\d{1,2})[:時.](\d{1,2})?分?\s*(?:から|〜|~|-|ー|－)\s*(\d{1,2})[:時.](\d{1,2})?分?(?:まで)?/)){r.s=clockMs(g[1],g[2],m.t);r.e=clockMs(g[3],g[4],m.t);if(r.e<=r.s)r.e+=12*H;if(r.e<=r.s)r.e+=12*H;r.range=true}
   else{
     if(r.s!=null){}
     else if(g=cut(/(\d+)\s*(?:分|ふん|ぷん)前から/))r.s=m.t-g[1]*MIN;
@@ -280,6 +295,7 @@ function parseMemo(m){
   r.name=s;
   if(!s)return {kind:'note'};
   if(WAKE.has(s))return {kind:'wake',e:r.e??r.at};
+  if(SLEEP.has(s)&&r.e!=null&&r.s==null)return {kind:'end',name:'昼寝',e:r.e};
   if(SLEEP.has(s))return {kind:'sleep',s:r.s??r.at};
   if(m.kind)r.kind=m.kind;
   else if(r.range)r.kind='range';
@@ -293,10 +309,10 @@ function parseMemo(m){
 // 「8.00出発、8.40仕事おわり」のように時刻つきの出来事が2つ以上なら、「、」や改行で区切って別々に読む
 function splitUnits(m){
   // 「AしながらB中」→ A と B を別々に、両方続ける
-  const nm=m.x.normalize('NFKC').match(/^(.+?)(?:を)?(?:見|し|聞き|やり)?ながら[、,\s]*(.+)$/);
+  const nm=voiceFix(m.x).match(/^(.+?)(?:を)?(?:見|し|聞き|やり)?ながら[、,\s]*(.+)$/);
   if(nm){const suf=(nm[2].match(/(中|している|してる|はじめ|始め|おわり|終わり)$/)||[''])[0];
     return [{m,x:nm[1]+suf,t:m.t,kind:null,i:0,para:true},{m,x:nm[2],t:m.t,kind:null,i:1,para:true}]}
-  const parts=m.x.normalize('NFKC').split(/[、,。\n]|→/).map(x=>x.trim()).filter(Boolean);
+  const parts=voiceFix(m.x).split(/[、,。\n]|→/).map(x=>x.trim()).filter(Boolean);
   const timed=parts.filter(x=>/\d{1,2}(?:[:.]\d{2}|時)/.test(x)).length;
   if(parts.length>1&&timed>=2)return parts.map((x,i)=>({m,x,t:m.t,kind:null,i}));
   return [{m,x:m.x,t:m.t,kind:m.kind,i:0}];
