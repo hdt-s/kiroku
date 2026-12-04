@@ -50,7 +50,7 @@ main[hidden]{display:none}
 .m{display:grid;grid-template-columns:62px 1fr auto;gap:12px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
 .mt{display:flex;flex-direction:column;line-height:1.25}
 .mt .a{font-size:16px;font-weight:500;color:var(--ink)}
-.mt .b{font-size:13.5px;color:var(--ink);opacity:.7}
+.mt .b{font-size:16px;font-weight:500;color:var(--ink)}
 .mc{min-width:0}
 .mn{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:500;line-height:1.3}
 .mn i{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
@@ -112,6 +112,17 @@ nav.tabs button.cur{background:var(--tabon);color:var(--ink)}
 .it.gap .nm{color:#d6a64f;font-size:13px}
 .it.gap .du{color:#d6a64f}
 .it.pt .nm{color:var(--muted);font-size:13px}
+.vrow{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.vrow .k{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.vrow .k i{width:7px;height:7px;border-radius:50%}
+.vrow .vv{font-size:21px;font-weight:300;margin-top:2px}
+.names span{cursor:pointer}
+.vopts{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.vo{display:flex;align-items:center;gap:12px;text-align:left;padding:13px 14px;border-radius:12px;background:var(--fill)}
+.vo i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.vo b{display:block;font-size:15px;font-weight:500}
+.vo small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.vo.sel{box-shadow:inset 0 0 0 1.5px var(--c)}
 .sleepl{margin-top:12px;padding:11px 14px;border-radius:12px;background:var(--fill);font-size:13px;display:flex;gap:10px;align-items:baseline}
 .sleepl .r{margin-left:auto;color:var(--muted)}
 .foot{margin:30px 0 10px;display:flex;flex-direction:column;gap:8px}
@@ -180,7 +191,7 @@ try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&Array.isArray(o.
 const ser=()=>JSON.stringify(db,(k,v)=>k==='p'||k==='iv'||k==='units'?undefined:v);
 const save=()=>{try{localStorage.setItem(KEY,ser())}catch(e){toast('保存できなかった',false)}schedSync()};
 /* ---------- 同期：非公開の GitHub に送る（Claude が読めるように） ---------- */
-const serUp=()=>JSON.stringify({memos:db.memos,updated:new Date().toISOString()},(k,v)=>k==='p'||k==='iv'||k==='units'?undefined:v,1);
+const serUp=()=>JSON.stringify({memos:db.memos,vals:db.vals||{},updated:new Date().toISOString()},(k,v)=>k==='p'||k==='iv'||k==='units'?undefined:v,1);
 const b64=str=>btoa(unescape(encodeURIComponent(str)));
 let syncT=null,syncing=false;
 function schedSync(ms=8000){if(!db.sync||!db.sync.token)return;clearTimeout(syncT);syncT=setTimeout(syncNow,ms)}
@@ -224,7 +235,7 @@ const WAKE=new Set(['起きた','起床','おはよう','目覚めた','起き�
 const SLEEP=new Set(['寝る','就寝','おやすみ','ねる','寝ます','布団に入った']);
 const POINTS=new Set(['トイレ','水','水飲み','薬','うんこ','おしっこ','出発','帰宅','到着','出かける']);
 // 決まり：「出発」の直後の仕事は、先に運転の時間を差し引く（英太：職場まで車で20分弱）
-const COMMUTE={'仕事':18*MIN};
+const COMMUTE={'仕事':20*MIN};
 const BRIEF=new Set(['トイレ','水','水飲み','薬','うんこ','おしっこ']);  // すぐ終わる出来事は区切りに数えない（出発などは数える）
 const ALIAS={'はみがき':'歯磨き','歯みがき':'歯磨き','歯磨':'歯磨き','ご飯':'ごはん','風呂':'お風呂','ユーチューブ':'YouTube','youtube':'YouTube','ようつべ':'YouTube','エックス':'X','x':'X','ツイッター':'X','ai':'AI','a4':'A4'};
 const END_RE=/(おわり|終わり|終わった|おわった|終了|おしまい|済み|済|すんだ|した|やった|できた|行ってきた|行った|いった|食べた|たべた|見た|みた|読んだ|話した|飲んだ|浴びた|入った|洗った|干した|畳んだ|たたんだ|乾かした|磨いた)$/;
@@ -292,13 +303,18 @@ function interpret(list,now){
     if(p.s!=null)s=p.s;else if(p.dur)s=e-p.dur;else{s=prev??e-5*MIN;guess=true}
     if(s>=e)s=e-MIN;
     let commute=0;const cm=COMMUTE[p.name];
-    if(guess&&cm&&lastPt&&lastPt.name==='出発'&&lastPt.t===s&&e-s>cm+5*MIN){iv.push({name:'運転',s,e:s+cm,src:m,derived:true});s+=cm;commute=cm}
+    if(guess&&cm&&lastPt&&lastPt.name==='出発'&&lastPt.t===s&&e-s>cm+5*MIN){const dv={name:'運転',s,e:s+cm,src:lastPt.src,derived:true};iv.push(dv);lastPt.drive=dv;s+=cm;commute=cm}
     const v={name:p.name,s,e,src:m,guess,commute,long:guess&&e-s>90*MIN};iv.push(v);m.iv=v;prev=Math.max(prev??0,e);
   }}
   if(sleep){const v={name:'睡眠',s:sleep.s,e:null,sleep:true,src:sleep.m};iv.push(v);sleep.m.iv=v}
   return {iv,pts,open:Object.values(open).map(o=>o.v),prev};
 }
-const colorOf=name=>{let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))%360;return `hsl(${h} 32% 62%)`};
+// 色は「自分のためになる時間か」で3つ：いい（成長）／ふつう／減らしたい。落ち着いた色だけを使う
+const VC={1:'#7fae8c',0:'#77746d','-1':'#c47a6e'},VN={1:'いい',0:'ふつう','-1':'減らしたい'};
+const VDEF={'AI':1,'AI開発':1,'開発':1,'読書':1,'A4':1,'ランニング':1,'筋トレ':1,'勉強':1,'072':-1,'0さがし':-1};
+function valOf(name){const v=(db.vals||{})[name];if(v!=null)return v;if(name in VDEF)return VDEF[name];
+  if(/開発|アプリ|改善|プログラ|コード|勉強|読書|学習|筋トレ|ランニング|^AI/i.test(name))return 1;if(/072|0さがし/.test(name))return -1;return 0}
+const colorOf=name=>VC[valOf(name)];
 
 /* ---------- 状態 ---------- */
 let view='memo',dayOff=0,snap=null;
@@ -352,7 +368,8 @@ function row(m,t,late){
   else if(v){
     name=v.name;c=colorOf(v.name);
     if(/\d{1,2}[:時.]\d{2}/.test(v.name)){cls='warn';sub.push('時刻の書き方が読めなかったかも。押して直せる')}
-    if(v.t!=null){a=hm(v.t);du='時刻'}
+    if(v.t!=null&&v.drive){name='運転';c=colorOf('運転');a=hm(v.drive.s);b='–'+hm(v.drive.e);du=dur(v.drive.e-v.drive.s);sub.push('出発のあと')}
+    else if(v.t!=null){a=hm(v.t)}
     else if(v.src!==m){a=hm(v.s);b='–'+hm(v.e??t);du=dur((v.e??t)-v.s);sub.push('おわり')}
     else{a=hm(v.s);b=v.e==null?'– いま':'–'+hm(v.e);du=v.e==null?`<span data-since="${v.s}">${hms(t-v.s)}</span>`:dur(v.e-v.s);
       if(v.commute)sub.push(`出発後の運転 ${Math.round(v.commute/MIN)}分を除く`);else if(v.guess)sub.push('前の記録から');if(v.long){cls='warn';sub.push('長すぎる？押して直せる')}}
@@ -403,7 +420,7 @@ $('in').addEventListener('blur',()=>setTimeout(()=>$('phone').classList.remove('
 function renderDay(){
   const D=dayData(),{t,w0,w1,R}=D,end=Math.min(t,w1);
   const iv=R.iv.filter(v=>!v.sleep&&(v.e??t)>w0&&v.s<w1).map(v=>({...v,s:Math.max(v.s,w0),e:Math.min(v.e??t,w1),live:v.e==null}));
-  const pts=R.pts.filter(p=>p.t>=w0&&p.t<w1);
+  const pts=R.pts.filter(p=>p.t>=w0&&p.t<w1&&!p.drive);
   const sl=R.iv.filter(v=>v.sleep&&v.e&&v.e>=w0&&v.e<w1).pop();
   // 1日の始まり：起床があればその時刻、なければいちばん早い記録（送った時刻ではなく、記録の中身の時刻）
   const cand=[...iv.map(v=>v.s),...pts.map(p=>p.t),...(D.list[0]?[D.list[0].t]:[])];
@@ -418,11 +435,13 @@ function renderDay(){
   const gapSum=gaps.reduce((s,[a,b])=>s+(b-a),0),recSum=cover.reduce((s,[a,b])=>s+(Math.min(b,end)-a),0);
   let h=`<div class="dayhead"><span class="lab">${dayOff===0?'きょう':dayLabel(D.ds)}</span><span>${dayOff>0?`<button data-doff="-1">次の日 ›</button>`:''}<button data-doff="1">‹ 前の日</button></span></div>`;
   h+=`<div class="tot"><div class="row"><div><div class="k">記録した時間</div><div class="v num">${hmDur(recSum)}</div></div><div><div class="k">記録のない時間</div><div class="v blank num">${hmDur(gapSum)}</div></div></div>`;
+  const vt={1:0,0:0,'-1':0};for(const k of ks)vt[valOf(k)]+=tot[k];
+  h+=`<div class="vrow">${[1,0,-1].map(x=>`<div><div class="k"><i style="background:${VC[x]}"></i>${VN[x]}</div><div class="vv num" style="color:${x===0?'var(--ink)':VC[x]}">${hmDur(vt[x])}</div></div>`).join('')}</div>`;
   if(sl)h+=`<div class="sleepl"><span class="lab">睡眠</span><span class="num">${hm(sl.s)} → ${hm(sl.e)}</span><span class="r num">${dur(sl.e-sl.s)}</span></div>`;
   const a0=startT||w0,a1=Math.max(end,a0+H),pc=x=>(x-a0)/(a1-a0)*100;
   h+=`<div class="strip">${iv.map(v=>`<i style="left:${pc(v.s)}%;width:${Math.max(.6,pc(v.e)-pc(v.s))}%;--c:${colorOf(v.name)}"></i>`).join('')}</div>
     <div class="sticks"><span style="left:0;transform:none">${hm(a0)}</span><span style="left:100%;transform:translateX(-100%)">${hm(a1)}</span></div>`;
-  h+=`<div class="names">${ks.map(k=>`<span style="--c:${colorOf(k)}"><i></i><em>${esc(k)}</em><b class="num">${hmDur(tot[k])}</b></span>`).join('')||'<span class="note" style="margin:0">まだない</span>'}</div></div>`;
+  h+=`<div class="names">${ks.map(k=>`<span data-val="${esc(k)}" style="--c:${colorOf(k)}"><i></i><em>${esc(k)}</em><b class="num">${hmDur(tot[k])}</b></span>`).join('')||'<span class="note" style="margin:0">まだない</span>'}</div>${ks.length?'<p class="note">名前を押すと「いい／ふつう／減らしたい」を変えられる</p>':''}</div>`;
   // 時間の流れ（空白も出す）
   const rows=[...iv.map(v=>({k:'iv',s:v.s,v})),...pts.map(p=>({k:'pt',s:p.t,p})),...gaps.map(g=>({k:'gap',s:g[0],g}))].sort((a,b)=>a.s-b.s||({pt:0,iv:1,gap:2}[a.k]-{pt:0,iv:1,gap:2}[b.k]));
   h+=`<div class="sec">時間の流れ</div>`+(rows.map(r=>r.k==='iv'?`<div class="it" data-mid="${(r.v.src.m||r.v.src).id}" style="--c:${colorOf(r.v.name)}"><span class="tm num">${hm(r.v.s)}–${r.v.live?'いま':hm(r.v.e)}</span><span class="nm"><i></i>${esc(r.v.name)}</span><span class="du num">${dur(r.v.e-r.v.s)}</span></div>`
@@ -433,6 +452,14 @@ function renderDay(){
   $('v-day').innerHTML=h;
 }
 
+function openVal(name){
+  const s=$('sheet'),cur=valOf(name);
+  s.innerHTML=`<div class="sh"><h3>${esc(name)}</h3><button data-close>閉じる</button></div><p class="note">自分のためになる時間？</p>
+    <div class="vopts">${[[1,'いい','成長や、これからのためになる'],[0,'ふつう','良くも悪くもない（仕事・移動・家事など）'],[-1,'減らしたい','短くしたい・なくしたい']].map(([v,t,d])=>`<button class="vo ${cur===v?'sel':''}" data-setv="${v}" style="--c:${VC[v]}"><i></i><span><b>${t}</b><small>${d}</small></span></button>`).join('')}</div>`;
+  s.classList.add('show');
+  s.onclick=e=>{if(e.target.closest('[data-close]')){s.classList.remove('show');return}
+    const b=e.target.closest('[data-setv]');if(!b)return;db.vals=db.vals||{};db.vals[name]=+b.dataset.setv;save();s.classList.remove('show');render();toast(`${name}は「${VN[+b.dataset.setv]}」`,false)};
+}
 /* ---------- メモを直す ---------- */
 const tv=ms=>{const d=new Date(ms);return `${p2(d.getHours())}:${p2(d.getMinutes())}`};
 function openEdit(m){
@@ -495,6 +522,7 @@ document.addEventListener('click',e=>{
   const eo=e.target.closest('[data-endopen]');if(eo){send(eo.dataset.endopen+'おわり');return}
   const dz=e.target.closest('[data-doff]');if(dz){dayOff=Math.max(0,dayOff+(+dz.dataset.doff));$('v-memo').dataset.first='';render();return}
   const mm=e.target.closest('[data-mid]');if(mm){const m=db.memos.find(x=>x.id===+mm.dataset.mid);if(m)openEdit(m);return}
+  const vl=e.target.closest('[data-val]');if(vl){openVal(vl.dataset.val);return}
   if(e.target.closest('[data-import]')){importOld();return}
   if(e.target.closest('[data-export]')){exportData();return}
   if(e.target.closest('[data-sync]')){openSync();return}
