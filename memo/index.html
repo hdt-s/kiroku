@@ -25,15 +25,15 @@ input{font:inherit;color:var(--ink);border:0;outline:none;background:var(--fill)
 .num{font-feature-settings:"tnum";font-variant-numeric:tabular-nums}
 .phone{position:relative;width:100%;max-width:430px;height:var(--vh,100dvh);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
 @media (min-width:600px){body{align-items:center}.phone{height:min(880px,96vh);border-radius:44px;border:10px solid #000}}
-header{padding:calc(12px + env(safe-area-inset-top)) 20px 4px;display:flex;align-items:baseline;font-size:13px;flex:none}
-.date{font-weight:500}
-.clock{margin-left:auto;color:var(--muted)}
+header{padding:calc(env(safe-area-inset-top) + 14px) 20px 10px;display:flex;align-items:baseline;flex:none;border-bottom:1px solid var(--line)}
+.date{font-size:16px;font-weight:600;letter-spacing:.02em}
+.clock{margin-left:auto;font-size:16px;font-weight:500;color:var(--ink);opacity:.8}
 main{flex:1;overflow-y:auto;padding:0 20px 16px;scrollbar-width:none;position:relative}
 main::-webkit-scrollbar{display:none}
 main[hidden]{display:none}
 
 /* メモ画面：上の「前のメモから」 */
-.since{padding:10px 0 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+.since{padding:14px 0 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
 .lab{font-size:11px;color:var(--muted);letter-spacing:.12em}
 .since .big{font-size:40px;font-weight:300;letter-spacing:-.01em;line-height:1.1;margin-top:2px}
 .since .sub{font-size:12px;color:var(--muted);margin-top:2px}
@@ -68,7 +68,7 @@ main[hidden]{display:none}
 .empty b{color:var(--ink);font-weight:500}
 
 /* 書くところ */
-.composer{flex:none;border-top:1px solid var(--line);background:var(--bg);padding:8px 12px 8px}
+.composer{flex:none;border-top:1px solid var(--line);background:var(--bg);padding:8px 12px 6px}
 .qc{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
 .qc::-webkit-scrollbar{display:none}
 .qc button{flex:none;background:var(--fill);border-radius:99px;padding:8px 13px;font-size:13.5px;white-space:nowrap}
@@ -80,7 +80,7 @@ main[hidden]{display:none}
 .crow .send:disabled{opacity:.3}
 
 /* タブ */
-nav.tabs{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 12px calc(8px + env(safe-area-inset-bottom));padding:4px;border-radius:18px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--line)}
+nav.tabs{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:2px 12px max(6px,calc(env(safe-area-inset-bottom) - 14px));padding:4px;border-radius:18px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--line)}
 nav.tabs button{height:46px;border-radius:14px;font-size:14px;font-weight:500;color:var(--muted)}
 nav.tabs button.cur{background:var(--tabon);color:var(--ink)}
 .phone.kb nav.tabs{display:none}
