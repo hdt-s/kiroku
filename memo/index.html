@@ -71,6 +71,7 @@ main[hidden]{display:none}
 .composer{flex:none;border-top:1px solid var(--line);background:var(--bg);padding:8px 12px 6px}
 .qc{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
 .qc::-webkit-scrollbar{display:none}
+.qc[hidden]{display:none}
 .qc button{flex:none;background:var(--fill);border-radius:99px;padding:8px 13px;font-size:13.5px;white-space:nowrap}
 .qc button.v{background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--ink)}
 .qc .sep{flex:none;width:1px;background:var(--line);margin:4px 2px}
@@ -79,6 +80,17 @@ main[hidden]{display:none}
 .crow .send{flex:none;background:var(--ink);color:var(--inv);border-radius:12px;padding:0 18px;font-weight:600;font-size:15px}
 .crow .send:disabled{opacity:.3}
 
+/* 送る前の読み取り・動詞を選ぶ */
+.pv{display:flex;align-items:baseline;gap:8px;padding:4px 2px 9px;font-size:14px;line-height:1.4}
+.pv:empty{display:none}
+.pv i{width:7px;height:7px;border-radius:50%;background:var(--c);flex:none;transform:translateY(-1px)}
+.pv b{font-weight:500}
+.pv .num{color:var(--muted)}
+.pv.warn{color:#d6a64f}
+.vb{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding-bottom:8px}
+.vb:empty{display:none}
+.vb button{padding:12px 0;border-radius:12px;background:var(--fill2);font-size:15px;font-weight:500;line-height:1.2}
+.vb button small{display:block;font-size:10.5px;font-weight:400;color:var(--muted);margin-top:3px}
 /* タブ */
 nav.tabs{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:2px 12px max(6px,calc(env(safe-area-inset-bottom) - 14px));padding:4px;border-radius:18px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--line)}
 nav.tabs button{height:46px;border-radius:14px;font-size:14px;font-weight:500;color:var(--muted)}
@@ -159,6 +171,8 @@ input[type=time]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.5}
   <main id="v-day" hidden></main>
   <div class="composer">
     <div class="qc" id="qc"></div>
+    <div class="pv" id="pv"></div>
+    <div class="vb" id="vb"></div>
     <div class="crow"><input id="in" placeholder="例：歯磨きおわり" autocomplete="off" enterkeyhint="send"><button class="send" id="send" disabled>送る</button></div>
   </div>
   <nav class="tabs"><button data-tab="memo" class="cur">メモ</button><button data-tab="day">きょう</button></nav>
@@ -231,15 +245,15 @@ function openSync(){
 const nid=()=>db.seq++;
 
 /* ---------- 読み取り（AIなし・決まった言い方） ---------- */
-const WAKE=new Set(['起きた','起床','おはよう','目覚めた','起きる']);
-const SLEEP=new Set(['寝る','就寝','おやすみ','ねる','寝ます','布団に入った']);
+const WAKE=new Set(['起きた','起床','おはよう','目覚めた','起きる','おきた','起きました','目が覚めた','めがさめた','起きて','おきて']);
+const SLEEP=new Set(['寝る','就寝','おやすみ','おやすみなさい','ねる','寝ます','寝た','ねた','寝て','ねて','布団に入った','布団入った']);
 const POINTS=new Set(['トイレ','水','水飲み','薬','うんこ','おしっこ','出発','帰宅','到着','出かける']);
 // 決まり：「出発」の直後の仕事は、先に運転の時間を差し引く（英太：職場まで車で20分弱）
 const COMMUTE={'仕事':20*MIN};
 const BRIEF=new Set(['トイレ','水','水飲み','薬','うんこ','おしっこ']);  // すぐ終わる出来事は区切りに数えない（出発などは数える）
 const ALIAS={'はみがき':'歯磨き','歯みがき':'歯磨き','歯磨':'歯磨き','ご飯':'ごはん','風呂':'お風呂','ユーチューブ':'YouTube','youtube':'YouTube','ようつべ':'YouTube','エックス':'X','x':'X','ツイッター':'X','ai':'AI','a4':'A4'};
-const END_RE=/(おわり|終わり|終わった|おわった|終了|おしまい|済み|済|すんだ|した|やった|できた|行ってきた|行った|いった|食べた|たべた|見た|みた|読んだ|話した|飲んだ|浴びた|入った|洗った|干した|畳んだ|たたんだ|乾かした|磨いた)$/;
-const START_RE=/(はじめ|始め|はじめる|始める|開始|スタート|する|やる|中)$/;
+const END_RE=/(おわり|終わり|終わった|おわった|終わる|おわる|終えた|おえた|終了|完了|中断|ストップ|やめた|おしまい|済み|済|すんだ|(?:見|み|し|やっ|読ん|よん|聞い|聴い|書い|作っ|遊ん|話し)てた|した|やった|できた|聞いた|聴いた|書いた|作った|行ってきた|行った|いった|食べた|たべた|見た|みた|読んだ|話した|飲んだ|浴びた|入った|洗った|干した|畳んだ|たたんだ|乾かした|磨いた)$/;
+const START_RE=/(はじめ|始め|はじめる|始める|開始|再開|スタート|これから|行ってくる|いってくる|行ってきます|いってきます|してくる|します|しよう|する|やる)$/;
 const NOTE_RE=/^(※|メモ[:：]|#)/;
 function minOfHour(t,mm){const d=new Date(t);d.setMinutes(+mm,0,0);if(d.getTime()>t+MIN)d.setHours(d.getHours()-1);return d.getTime()}
 function clockMs(h,m,base){
@@ -250,8 +264,18 @@ function clockMs(h,m,base){
   let v=D+hh*H+mi*MIN;if(hh<DAY_START_H)v+=24*H;return v}
 // 音声入力の聞き間違い・ひらがなの時刻を直してから読む
 const KANA_H=[['じゅういちじ',11],['じゅうにじ',12],['じゅうじ',10],['いちじ',1],['にじ',2],['さんじ',3],['よじ',4],['ごじ',5],['ろくじ',6],['しちじ',7],['ななじ',7],['はちじ',8],['くじ',9]];
+const KAN={'〇':0,'零':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+const kan2n=k=>{let n=0,c=0;for(const ch of k){if(ch==='十'){n+=(c||1)*10;c=0}else c=c*10+KAN[ch]}return n+c};
 function voiceFix(x){
   x=x.normalize('NFKC');
+  x=x.replace(/[〇零一二三四五六七八九十]+(?=\s*(?:時|分|ふん|ぷん))/g,kan2n);  // 三十分→30分
+  x=x.replace(/(にじゅう|さんじゅう|よんじゅう|ごじゅう|じゅう|じゅっ|じっ)?(いっ|いち|に|さん|よん|ご|ろっ|ろく|なな|はっ|はち|きゅう)?(?=ふん|ぷん)/g,(w,a,b)=>{if(!w)return w;
+    const T={'にじゅう':20,'さんじゅう':30,'よんじゅう':40,'ごじゅう':50,'じゅう':10,'じゅっ':10,'じっ':10},O={'いっ':1,'いち':1,'に':2,'さん':3,'よん':4,'ご':5,'ろっ':6,'ろく':6,'なな':7,'はっ':8,'はち':8,'きゅう':9};
+    return String((T[a]||0)+(O[b]||0))});
+  x=x.replace(/(\d+)\s*(?:ふん|ぷん)/g,'$1分');
+  x=x.replace(/(\d+)時間半/g,(_,a)=>`${+a+.5}時間`).replace(/(\d{1,2})時半/g,'$1:30');
+  x=x.replace(/(?:午後|夕方|夜)\s*(\d{1,2})(?=\s*[:.時])/g,(_,h)=>+h<12?String(+h+12):h);  // 午後3時→15時
+  x=x.replace(/(?:午前|朝)\s*(?=\d{1,2}\s*[:.時])/g,'');
   x=x.replace(/よし\s*[、,]?\s*(待て|まて|待って|まって)/g,'4時まで');
   for(const [k,v] of KANA_H)x=x.split(k).join(v+'時');
   x=x.replace(/(\d{1,2})\s*じ(?![ゃゅょ])/g,'$1時');
@@ -263,26 +287,29 @@ function parseMemo(m){
   if(NOTE_RE.test(s))return {kind:'note'};
   let g;
   const cut=re=>{const mm=s.match(re);if(mm)s=(s.slice(0,mm.index)+' '+s.slice(mm.index+mm[0].length)).trim();return mm};
-  if(cut(/(今|いま)まで/))r.e=m.t;  // 「今まで」＝今が終わり
+  s=s.replace(/(まだ|さっきから|さっきまで|さっき|ずっと)/g,' ').trim();
+  if(cut(/(今|いま)まで/)){r.e=m.t;r.until=true}  // 「今まで」＝今が終わり
   if(g=cut(/(?<![\d:.時])(\d{1,2})分から/))r.s=minOfHour(m.t,g[1]);  // 「18分から」＝今の時の18分（先なら前の時）
-  if(g=cut(/(?<![\d:.時])(\d{1,2})分(?:まで|に(?:終|おわ))/)){r.e=minOfHour(m.t,g[1])}
+  if(g=cut(/(?<![\d:.時])(\d{1,2})分(?:まで|に(?:終|おわ))/)){r.e=minOfHour(m.t,g[1]);r.until=true}
   if(r.s!=null&&r.e!=null){}
   else if(g=cut(/(\d{1,2})[:時.](\d{1,2})?分?\s*(?:から|〜|~|-|ー|－)\s*(\d{1,2})[:時.](\d{1,2})?分?(?:まで)?/)){r.s=clockMs(g[1],g[2],m.t);r.e=clockMs(g[3],g[4],m.t);if(r.e<=r.s)r.e+=12*H;if(r.e<=r.s)r.e+=12*H;r.range=true}
+  else if(g=cut(/(\d{1,2})\s*(?:から|〜|~|-|ー|－)\s*(\d{1,2})時(?:(\d{1,2})分?)?(?:まで)?/)){r.s=clockMs(g[1],0,m.t);r.e=clockMs(g[2],g[3],m.t);if(r.e<=r.s)r.e+=12*H;r.range=true}
   else{
     if(r.s!=null){}
-    else if(g=cut(/(\d+)\s*(?:分|ふん|ぷん)前から/))r.s=m.t-g[1]*MIN;
-    else if(g=cut(/(\d+(?:\.\d+)?)\s*時間前から/))r.s=m.t-Math.round(g[1]*H);
+    else if(g=cut(/(\d+)\s*(?:分|ふん|ぷん)(?:くらい|ぐらい|ほど)?前から/))r.s=m.t-g[1]*MIN;
+    else if(g=cut(/(\d+(?:\.\d+)?)\s*時間(?:くらい|ぐらい|ほど)?前から/))r.s=m.t-Math.round(g[1]*H);
     else if(g=cut(/(\d{1,2})[:時.](\d{1,2})?分?から/))r.s=clockMs(g[1],g[2],m.t);
     if(r.e!=null){}
-    else if(g=cut(/(\d+)\s*(?:分|ふん|ぷん)前(?:まで|に)?/))r.e=m.t-g[1]*MIN;
-    else if(g=cut(/(\d{1,2})[:時.](\d{1,2})?分?(?:まで|に)/))r.e=clockMs(g[1],g[2],m.t);
+    else if(g=cut(/(\d+)\s*(?:分|ふん|ぷん)(?:くらい|ぐらい|ほど)?前(まで|に)?/)){r.e=m.t-g[1]*MIN;r.until=g[2]==='まで'}
+    else if(g=cut(/(\d{1,2})[:時.](\d{1,2})?分?(まで|に)/)){r.e=clockMs(g[1],g[2],m.t);r.until=g[3]==='まで'}
     if(r.s==null&&(g=cut(/(\d+(?:\.\d+)?)\s*(分|ふん|ぷん|時間)(?:間|くらい|ぐらい|ほど)?/)))r.dur=Math.round(g[1]*(g[2]==='時間'?H:MIN));
     // 「8.00出発」「8時40分 仕事おわり」：から・まで のない時刻＝その出来事の時刻
     if(r.s==null&&r.e==null&&(g=cut(/(\d{1,2})(?:[:.](\d{2})|時(?:(\d{1,2})分?)?)/)))r.at=clockMs(g[1],g[2]??g[3],m.t);
   }
   let start=false,end=false,ongoing=false,mm;
-  if(mm=s.match(/^(いまから|今から)/)){start=true;s=s.slice(mm[0].length)}
+  if(mm=s.match(/^(いまから|今から|これから)/)){start=true;s=s.slice(mm[0].length).trim()}
   s=s.replace(/[。、,.!！?？\s]+$/,'');
+  s=s.replace(/(昼寝|寝|ね)(てた|ていた)$/,'昼寝おわり');  // 「寝てた」＝昼寝が終わった
   if(mm=s.match(END_RE)){end=true;s=s.slice(0,mm.index)}
   // 「〇〇中」「〇〇してる」＝もう始まっていて続いている（始まりは前の記録の終わり）。「〇〇はじめ」＝今から
   else if(mm=s.match(/(中|している|してる|やっている|やってる)$/)){if(s.length>mm[0].length){ongoing=true;s=s.slice(0,mm.index)}}
@@ -292,11 +319,11 @@ function parseMemo(m){
   s=s.replace(/^\s*(から|まで)\s*/,'').replace(/\s*(から|まで)\s*$/,'');
   s=s.replace(/^[\s、,を]+|[\s、,をはがにでと]+$/g,'').trim();
   const al=ALIAS[s.toLowerCase()];if(al)s=al;
-  r.name=s;
+  r.name=s;r.verb=end?'end':ongoing?'ongoing':start?'start':null;
   if(!s)return {kind:'note'};
   if(WAKE.has(s))return {kind:'wake',e:r.e??r.at};
-  if(SLEEP.has(s)&&r.e!=null&&r.s==null)return {kind:'end',name:'昼寝',e:r.e};
-  if(SLEEP.has(s))return {kind:'sleep',s:r.s??r.at};
+  if(SLEEP.has(s)&&r.e!=null&&r.s==null&&r.until)return {kind:'end',name:'昼寝',e:r.e};  // 「4時まで寝る」＝昼寝
+  if(SLEEP.has(s))return {kind:'sleep',s:r.s??r.at??r.e};
   if(m.kind)r.kind=m.kind;
   else if(r.range)r.kind='range';
   else if(r.at!=null){if(end){r.e=r.at;r.kind='end'}else if(start||ongoing){r.s=r.at;r.kind='start'}else{r.e=r.at;r.kind='point'}}
@@ -312,39 +339,52 @@ function splitUnits(m){
   const nm=voiceFix(m.x).match(/^(.+?)(?:を)?(?:見|し|聞き|やり)?ながら[、,\s]*(.+)$/);
   if(nm){const suf=(nm[2].match(/(中|している|してる|はじめ|始め|おわり|終わり)$/)||[''])[0];
     return [{m,x:nm[1]+suf,t:m.t,kind:null,i:0,para:true},{m,x:nm[2],t:m.t,kind:null,i:1,para:true}]}
-  const parts=voiceFix(m.x).split(/[、,。\n]|→/).map(x=>x.trim()).filter(Boolean);
+  const parts=voiceFix(m.x).split(/[、,。\n]|→|(?<=て)(?=\s*\d)/).map(x=>x.trim()).filter(Boolean);
   const timed=parts.filter(x=>/\d{1,2}(?:[:.]\d{2}|時)/.test(x)).length;
   if(parts.length>1&&timed>=2)return parts.map((x,i)=>({m,x,t:m.t,kind:null,i}));
   return [{m,x:m.x,t:m.t,kind:m.kind,i:0}];
 }
 // メモの列 → 時間の区切り（毎回作り直す）
+// 書いたメモに出てくるはっきりした時刻（から・時刻つき）。次のメモがこれより前なら、今のメモはそれより前に済んでいたはず
+const firmStart=p=>p&&p.kind!=='note'?(p.s??p.at??(p.kind==='wake'?p.e:null)??(p.kind==='sleep'?p.s:null)):null;
 function interpret(list,now){
   const iv=[],pts=[],open={};let prev=null,sleep=null,lastPt=null;
   const closeOpen=(t,name,para)=>{if(para)return;for(const k in open){if(k!==name&&open[k].v.s<t){open[k].v.e=t;delete open[k]}}};
-  for(const mm0 of list){mm0.units=splitUnits(mm0);for(const m of mm0.units){
-    const p=parseMemo(m);m.p=p;m.iv=null;
-    if(p.kind==='note'){continue}
+  const units=[];for(const mm0 of list){mm0.units=splitUnits(mm0);for(const m of mm0.units){m.p=parseMemo(m);m.iv=null;units.push(m)}}
+  let prev0=null;
+  units.forEach((m,ui)=>{
+    const p=m.p;
+    if(m.i===0)prev0=prev;else if(m.para)prev=prev0;  // 「AながらB」は同じところから
+    if(p.kind==='note')return;
     if(p.kind==='wake'){const t=p.e??m.t;if(sleep){const v={name:'睡眠',s:sleep.s,e:t,sleep:true,src:m};iv.push(v);m.iv=v;sleep.m.iv=v;sleep=null}
-      pts.push({name:'起床',t,src:m});prev=t;continue}
-    if(p.kind==='sleep'){const t=p.s??m.t;for(const k in open){const o=open[k];o.v.e=t;delete open[k]}sleep={s:t,m};prev=t;continue}
-    if(p.kind==='range'){closeOpen(p.s,p.name,p.para);const v={name:p.name,s:Math.min(p.s,p.e-MIN),e:p.e,src:m};iv.push(v);m.iv=v;prev=Math.max(prev??0,p.e);continue}  // 後から書いた範囲は、範囲の終わりが区切り
-    if(p.kind==='ongoing'){if(open[p.name]){m.iv=open[p.name].v;continue}
-      const t=prev??m.t;closeOpen(t,p.name,p.para);const v={name:p.name,s:t,e:null,src:m,guess:prev!=null};iv.push(v);open[p.name]={v};m.iv=v;continue}
-    if(p.kind==='start'){const t=p.s??m.t;closeOpen(t,p.name,p.para);if(open[p.name])open[p.name].v.e=t;const v={name:p.name,s:t,e:null,src:m};iv.push(v);open[p.name]={v};m.iv=v;prev=Math.max(prev??0,t);continue}
-    if(p.kind==='point'){const t=p.e??m.t;const v={name:p.name,t,src:m};pts.push(v);m.iv=v;if(!BRIEF.has(p.name)){prev=Math.max(prev??0,t);lastPt=v}continue}
+      // 寝る前に続いていたもの：起きるまで続けない（終わりが書かれていない、として0分で閉じる）
+      for(const k in open){const o=open[k].v;if(t-o.s>3*H){o.e=o.s;o.noend=true}else o.e=t;delete open[k]}
+      const v={name:'起床',t,src:m,wake:true};pts.push(v);if(!m.iv)m.iv=v;prev=t;return}
+    if(p.kind==='sleep'){const t=p.s??m.t;for(const k in open){const o=open[k];o.v.e=t;delete open[k]}sleep={s:t,m};prev=t;return}
+    if(p.kind==='range'){closeOpen(p.s,p.name,p.para);const v={name:p.name,s:Math.min(p.s,p.e-MIN),e:p.e,src:m};iv.push(v);m.iv=v;prev=Math.max(prev??0,p.e);return}  // 後から書いた範囲は、範囲の終わりが区切り
+    if(p.kind==='ongoing'){if(open[p.name]){m.iv=open[p.name].v;return}
+      const t=prev??m.t;closeOpen(t,p.name,p.para);const v={name:p.name,s:t,e:null,src:m,guess:prev!=null};iv.push(v);open[p.name]={v};m.iv=v;return}
+    if(p.kind==='start'){const t=p.s??m.t;closeOpen(t,p.name,p.para);if(open[p.name])open[p.name].v.e=t;const v={name:p.name,s:t,e:null,src:m};iv.push(v);open[p.name]={v};m.iv=v;prev=Math.max(prev??0,t);return}
+    if(p.kind==='point'){const t=p.e??m.t;const v={name:p.name,t,src:m};pts.push(v);m.iv=v;if(!BRIEF.has(p.name)){closeOpen(t,'',p.para);prev=Math.max(prev??0,t);lastPt=v}return}  // 出発・帰宅などは、続いていたものの区切り
     // end：〇〇おわり／ただの〇〇
-    const e=p.e??m.t;let s,guess=false;
-    if(open[p.name]){const v=open[p.name].v;v.e=e;delete open[p.name];m.iv=v;prev=Math.max(prev??0,e);continue}
-    if(p.s!=null)s=p.s;else if(p.dur)s=e-p.dur;else{s=prev??e-5*MIN;guess=true}
+    let e=p.e??m.t,s,guess=false,moved=false;
+    if(open[p.name]){const v=open[p.name].v;v.e=e;delete open[p.name];m.iv=v;prev=Math.max(prev??0,e);return}
+    // 終わりを書いていない（送った時刻が終わり）のに、次のメモがそれより前の時刻から始まっている
+    // → まとめて後から書いた。前の記録のすぐあと〜次の始まりまでに置く（例：「9.14起きた」「5分ライン返信」「9.20から072おわり」）
+    const nx=units[ui+1],nf=firmStart(nx&&nx.p);
+    if(p.e==null&&p.s==null&&prev!=null&&nf!=null&&nf>prev&&nf<e-(p.dur||0)){
+      if(p.dur){s=prev;e=Math.min(prev+p.dur,nf)}else{s=prev;e=nf;guess=true}moved=true}
+    else if(p.s!=null)s=p.s;else if(p.dur)s=e-p.dur;else{s=prev??e-5*MIN;guess=true}
     if(s>=e)s=e-MIN;
     closeOpen(s,p.name,p.para);
     let commute=0;const cm=COMMUTE[p.name];
     if(guess&&cm&&lastPt&&lastPt.name==='出発'&&lastPt.t===s&&e-s>cm+5*MIN){const dv={name:'運転',s,e:s+cm,src:lastPt.src,derived:true};iv.push(dv);lastPt.drive=dv;s+=cm;commute=cm}
-    const v={name:p.name,s,e,src:m,guess,commute,long:guess&&e-s>90*MIN};iv.push(v);m.iv=v;prev=Math.max(prev??0,e);
-  }}
+    const v={name:p.name,s,e,src:m,guess,moved,commute,long:guess&&e-s>90*MIN&&!SLEEPY.test(p.name)};iv.push(v);m.iv=v;prev=Math.max(prev??0,e);
+  });
   if(sleep){const v={name:'睡眠',s:sleep.s,e:null,sleep:true,src:sleep.m};iv.push(v);sleep.m.iv=v}
   return {iv,pts,open:Object.values(open).map(o=>o.v),prev};
 }
+const SLEEPY=/寝|睡眠|仮眠/;
 // 色は「自分のためになる時間か」で3つ：いい（成長）／ふつう／減らしたい。落ち着いた色だけを使う
 const VC={1:'#7fae8c',0:'#77746d','-1':'#c47a6e'},VN={1:'いい',0:'ふつう','-1':'減らしたい'};
 const VDEF={'AI':1,'AI開発':1,'開発':1,'読書':1,'A4':1,'ランニング':1,'筋トレ':1,'勉強':1,'072':-1,'0さがし':-1};
@@ -399,7 +439,7 @@ function row(m,t,late){
   const p=m.p||{},v=m.iv,raw=(m.m||m).x.normalize('NFKC').trim();
   let a=hm(m.t),b='',name=raw,du='',sub=[],cls='',c='var(--muted)';
   if(p.kind==='note'){cls='note';du='メモ'}
-  else if(p.kind==='wake'){name='起床';c=colorOf('睡眠');if(v&&v.sleep){sub.push(`睡眠 ${hm(v.s)}–${hm(v.e)}・${dur(v.e-v.s)}`)}}
+  else if(p.kind==='wake'){name='起床';c=colorOf('睡眠');a=hm(p.e??m.t);if(v&&v.sleep){sub.push(`睡眠 ${hm(v.s)}–${hm(v.e)}・${dur(v.e-v.s)}`)}}
   else if(p.kind==='sleep'){name='就寝';c=colorOf('睡眠');a=hm(p.s??m.t);sub.push(v&&v.e?`${hm(v.e)} に起床`:'起床まで')}
   else if(v){
     name=v.name;c=colorOf(v.name);
@@ -408,7 +448,7 @@ function row(m,t,late){
     else if(v.t!=null){a=hm(v.t)}
     else if(v.src!==m){a=hm(v.s);b='–'+hm(v.e??t);du=dur((v.e??t)-v.s);sub.push('おわり')}
     else{a=hm(v.s);b=v.e==null?'– いま':'–'+hm(v.e);du=v.e==null?`<span data-since="${v.s}">${hms(t-v.s)}</span>`:dur(v.e-v.s);
-      if(v.commute)sub.push(`出発後の運転 ${Math.round(v.commute/MIN)}分を除く`);else if(v.guess)sub.push('前の記録から');if(v.long){cls='warn';sub.push('長すぎる？押して直せる')}}
+      if(v.noend){cls='warn';b='';du='';sub.push('終わりが書かれていない。押して直せる')}else if(v.moved)sub.push('書いた順から、前の記録のあとに置いた');else if(v.commute)sub.push(`出発後の運転 ${Math.round(v.commute/MIN)}分を除く`);else if(v.guess)sub.push('前の記録から');if(v.long){cls='warn';sub.push('長すぎる？押して直せる')}}
   }
   if(raw!==name)sub.unshift(`「${esc(raw)}」`);
   if(late)sub.push(`${hm(m.t)}に記入`);
@@ -426,11 +466,38 @@ function quickNames(){
   for(const d of DEFAULTS)if(!ns.includes(d))ns.push(d);
   return ns.slice(0,14);
 }
+// 送る前に、どう記録されるかを出す（読み違いを送る前に気づける）
+function draft(text){
+  const t=now(),[w0,w1]=winOf(dayStart(t));
+  const list=db.memos.filter(m=>m.t>=w0-24*H&&m.t<w1).sort((a,b)=>a.t-b.t).map(m=>({...m}));  // 写しで読む（画面の状態を崩さない）
+  const tmp={id:-1,t,x:text};list.push(tmp);interpret(list,t);return tmp.units||[];
+}
+function summ(u){
+  const p=u.p||{},v=u.iv;
+  if(p.kind==='note')return {txt:'メモだけ（時間に数えない）'};
+  if(p.kind==='wake')return {c:colorOf('睡眠'),name:'起床',tm:hm(p.e??u.t)};
+  if(p.kind==='sleep')return {c:colorOf('睡眠'),name:'就寝',tm:hm(p.s??u.t)};
+  if(!v)return {txt:'読めなかった'};
+  const c=colorOf(v.name);
+  if(/\d{1,2}[:時.]\d{2}/.test(v.name))return {warn:1,txt:'時刻が読めない書き方かも'};
+  if(v.t!=null&&v.drive)return {c,name:'運転',tm:`${hm(v.drive.s)}–${hm(v.drive.e)}`};
+  if(v.t!=null)return {c,name:v.name,tm:hm(v.t)};
+  if(v.e==null)return {c,name:v.name,tm:`${hm(v.s)}から 続ける`};
+  return {c,name:v.name,tm:`${hm(v.s)}–${hm(v.e)}・${dur(v.e-v.s)}`,warn:v.long?1:0};
+}
+const VERBS=[['おわり','おわり','前から今まで'],['中','中','まだ続いている'],['これから','はじめ','今から始める']];
 function renderQC(){
-  const v=$('in').value.trim();
-  const verbs=['おわり','はじめ'].map(w=>`<button class="v" data-verb="${w}">${w}</button>`).join('');
-  $('qc').innerHTML=(v?verbs+'<span class="sep"></span>':'')+quickNames().map(n=>`<button data-qn="${esc(n)}">${esc(n)}</button>`).join('')+(v?'':'<span class="sep"></span>'+verbs);
-  $('send').disabled=!v;
+  const v=$('in').value.trim();$('send').disabled=!v;
+  if(!v){$('pv').innerHTML='';$('vb').innerHTML='';$('qc').hidden=false;
+    $('qc').innerHTML=quickNames().map(n=>`<button data-qn="${esc(n)}">${esc(n)}</button>`).join('');return}
+  $('qc').hidden=true;
+  const us=draft(v),ss=us.map(summ);
+  $('pv').className='pv'+(ss.some(x=>x.warn)?' warn':'');
+  $('pv').innerHTML=ss.map(x=>x.txt?esc(x.txt):`<i style="--c:${x.c}"></i><b>${esc(x.name)}</b><span class="num">${esc(x.tm)}</span>`).join('<span style="width:6px"></span>');
+  // 動詞がまだない「名前だけ」のときは、おわり／中／これから を選べる（押すとそのまま送る）
+  const p=us.length===1?us[0].p:null;
+  const need=p&&!p.verb&&!['note','wake','sleep','point','range'].includes(p.kind);
+  $('vb').innerHTML=need?VERBS.map(([l,suf,d])=>`<button data-verb="${suf}">${l}<small>${d}</small></button>`).join(''):'';
 }
 function send(text,at){
   text=(text||'').trim();if(!text)return;
@@ -444,10 +511,11 @@ $('in').addEventListener('input',renderQC);
 $('in').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();send($('in').value);$('in').blur()}});
 $('send').onclick=()=>{send($('in').value);$('in').blur()};
 $('qc').addEventListener('click',e=>{
-  const q=e.target.closest('[data-qn]'),vb=e.target.closest('[data-verb]'),i=$('in');
+  const q=e.target.closest('[data-qn]'),i=$('in');
   if(q){i.value=q.dataset.qn;renderQC();return}
-  if(vb){i.value=(i.value.trim()+vb.dataset.verb);renderQC();return}
 });
+$('vb').addEventListener('click',e=>{const b=e.target.closest('[data-verb]');if(!b)return;const i=$('in');send(i.value.trim()+b.dataset.verb);i.blur()});
+$('vb').addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault()});
 $('qc').addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault()});  // 押してもキーボードを閉じない
 $('in').addEventListener('focus',()=>$('phone').classList.add('kb'));
 $('in').addEventListener('blur',()=>setTimeout(()=>$('phone').classList.remove('kb'),80));
@@ -553,7 +621,7 @@ function render(){if(view==='memo')renderMemo();else renderDay()}
 function show(v){view=v;document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('cur',b.dataset.tab===v));
   $('v-memo').hidden=v!=='memo';$('v-day').hidden=v!=='day';$('phone').classList.toggle('day',v==='day');$('v-memo').dataset.first='';render();if(v==='day')$('v-day').scrollTop=0}
 document.addEventListener('click',e=>{
-  if(e.composedPath().some(n=>n&&(n.id==='sheet'||n.id==='toast'||n.id==='qc')))return;
+  if(e.composedPath().some(n=>n&&(n.id==='sheet'||n.id==='toast'||n.id==='qc'||n.id==='vb')))return;
   const tb=e.target.closest('[data-tab]');if(tb){show(tb.dataset.tab);return}
   const eo=e.target.closest('[data-endopen]');if(eo){send(eo.dataset.endopen+'おわり');return}
   const dz=e.target.closest('[data-doff]');if(dz){dayOff=Math.max(0,dayOff+(+dz.dataset.doff));$('v-memo').dataset.first='';render();return}
